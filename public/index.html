@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>File quarantine gateway</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>File quarantine gateway</h1>
+      <p>Upload a sample file, then check whether its direct download is available.</p>
+    </header>
+    <div class="workspace">
+      <section class="panel intake" aria-labelledby="intake-title">
+        <h2 id="intake-title">File intake</h2>
+        <form id="upload-form">
+          <label for="file">Choose a sample file</label>
+          <input id="file" type="file" required aria-describedby="limit">
+          <p id="limit" class="hint">Maximum size 5 MiB</p>
+          <button id="upload" type="submit">Upload to quarantine</button>
+          <p id="upload-status" class="feedback" role="status" aria-live="polite"></p>
+        </form>
+      </section>
+      <section class="panel review" aria-labelledby="review-title">
+        <div class="section-heading">
+          <h2 id="review-title">Review files</h2>
+          <button id="refresh" class="secondary compact" type="button">Refresh</button>
+        </div>
+        <p id="list-status" class="hint" role="status" aria-live="polite">Loading files…</p>
+        <ul id="file-list" aria-label="Uploaded files"></ul>
+        <section id="download-check" aria-labelledby="check-title" hidden>
+          <h3 id="check-title">Direct download check</h3>
+          <p id="selected-name"></p>
+          <code id="request-path"></code>
+          <button id="check" type="button">Test download</button>
+          <output id="response" aria-live="polite"></output>
+        </section>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

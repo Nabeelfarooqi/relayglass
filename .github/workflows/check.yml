@@ -1,0 +1,30 @@
+name: Check upload quarantine
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  gateway:
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - name: Upload a sample and open the locked URL in Chrome
+        if: runner.os == 'Linux'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/gateway-browser"
+          "$RUNNER_TEMP/gateway-browser/bin/pip" install --quiet selenium==4.31.0
+          node src/start.mjs &
+          gateway_pid=$!
+          trap 'kill "$gateway_pid" 2>/dev/null || true' EXIT
+          curl --retry-connrefused --retry 5 --retry-delay 1 --fail --silent http://127.0.0.1:3100/ >/dev/null
+          "$RUNNER_TEMP/gateway-browser/bin/python" test/browser_smoke.py
+      - name: Run the release-policy exercise when implemented
+        if: ${{ hashFiles('src/release-policy.mjs') != '' }}
+        run: npm run test:policy
