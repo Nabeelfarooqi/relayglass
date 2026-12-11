@@ -1,0 +1,35 @@
+<group name="quarantine_gateway,">
+  <rule id="110500" level="3">
+    <decoded_as>json</decoded_as>
+    <field name="qg_source" type="pcre2">^file-quarantine-gateway$</field>
+    <description>File gateway audit event $(qg_event)</description>
+  </rule>
+
+  <rule id="110501" level="7">
+    <if_sid>110500</if_sid>
+    <field name="qg_event" type="pcre2">^scan$</field>
+    <field name="qg_result" type="pcre2">^(blocked|infected)$</field>
+    <description>File $(qg_file_id) matched a signature in $(qg_engine)</description>
+  </rule>
+
+  <rule id="110502" level="5">
+    <if_sid>110500</if_sid>
+    <field name="qg_event" type="pcre2">^scan$</field>
+    <field name="qg_result" type="pcre2">^error$</field>
+    <description>File $(qg_file_id) scan failed. Check worker health and file integrity.</description>
+  </rule>
+
+  <rule id="110503" level="3">
+    <if_sid>110500</if_sid>
+    <field name="qg_event" type="pcre2">^download_denied$</field>
+    <field name="qg_http" type="pcre2">^423$</field>
+    <field name="qg_file_id" type="pcre2">^[0-9a-f-]{36}$</field>
+    <description>Gateway denied a download of $(qg_file_id)</description>
+  </rule>
+
+  <rule id="110504" level="9" frequency="5" timeframe="60">
+    <if_matched_sid>110503</if_matched_sid>
+    <same_field>qg_file_id</same_field>
+    <description>Repeated locked downloads of $(qg_file_id). Check for a scheduled drill.</description>
+  </rule>
+</group>

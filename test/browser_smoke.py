@@ -44,14 +44,29 @@ with TemporaryDirectory() as output:
         report = wait.until(lambda _: next(Path(output).glob("quarantine-drill-*.json"), None))
         data = json.loads(report.read_text(encoding="utf-8"))
         assert data["passed"] and len(data["requests"]) == 20
+        field("timeline").click()
+        timeline_file = report.with_suffix(".md")
+        wait.until(lambda _: timeline_file.exists())
+        timeline = timeline_file.read_text(encoding="utf-8")
+        assert "Authorized simulation" in timeline and "20 of 20" in timeline
+        assert "data.qg_file_id" in timeline and "rule.id:110504" in timeline
+        assert "does not verify Wazuh alerts" in timeline
+        rows = [line for line in timeline.splitlines() if line.startswith("| 20")]
+        expected_times = [event["at"] for f in data["files"] for event in f["history"]]
+        expected_times.extend(r["at"] for r in data["requests"])
+        assert [line.split(" | ")[0][2:] for line in rows] == sorted(expected_times)
         assert {f["name"]: f["scan"]["status"] for f in data["files"]} == {
             "artwork.txt": "no_match", "flagged-demo.txt": "blocked"
         }
         for sample in data["files"]:
             assert sample["history"] and len(sample["sha256"]) == 64
+            assert sample["id"] in timeline and sample["sha256"] in timeline
+            for event in sample["history"]:
+                assert any(event["event"] in row and sample["id"] in row for row in rows)
             for phase in ["paused", "recovered"]:
                 checks = [r for r in data["requests"] if r["id"] == sample["id"] and r["phase"] == phase]
                 assert len(checks) == 5 and all(r["status"] == 423 and r["at"] for r in checks)
+                assert sum(sample["id"] in row and phase in row and "HTTP 423" in row for row in rows) == 5
 
         browser.set_window_size(390, 844)
         assert browser.execute_script("return document.documentElement.scrollWidth <= window.innerWidth")
@@ -70,4 +85,4 @@ with TemporaryDirectory() as output:
         assert field("request-path").text == "GET " + path
         browser.get("http://127.0.0.1:3100" + path)
         assert "File is quarantined" in browser.find_element(By.TAG_NAME, "body").text
-        print("Chrome verified pause, upload, recovery, 20 locked requests, evidence export and mobile width.")
+        print("Chrome verified pause, upload, recovery, 20 locks, JSON and timeline exports, and mobile width.")

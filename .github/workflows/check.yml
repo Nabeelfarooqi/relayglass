@@ -50,3 +50,10 @@ jobs:
           node-version: 24
       - name: Test real clamd against a harmless generated signature
         run: bash scripts/test-clamd.sh
+  wazuh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replay harmless gateway events through Wazuh
+        run: bash scripts/test-wazuh.sh

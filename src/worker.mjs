@@ -24,7 +24,7 @@ export function transition(file, engine, status, detail) {
 
 // Only one worker owns this directory. Replace metadata atomically so readers
 // see either the preceding state or the complete new record, never half a JSON file.
-export function createWorker({ storageDir, engine, scan, metadata, list }) {
+export function createWorker({ storageDir, engine, scan, metadata, list, audit }) {
   if (engine !== 'sha256' && engine !== 'clamav') throw new Error('Choose sha256 or clamav for GATEWAY_SCANNER.');
   const inspect = scan ?? (engine === 'clamav' ? scanClamd : checkFingerprint);
   const allowed = engine === 'clamav' ? ['infected', 'clean'] : ['blocked', 'no_match'];
@@ -51,6 +51,7 @@ export function createWorker({ storageDir, engine, scan, metadata, list }) {
     try {
       await writeFile(temp, JSON.stringify(next), { flag: 'wx', mode: 0o600 });
       await rename(temp, join(directory, 'metadata.json'));
+      await audit('scan', next);
     } finally {
       await rm(temp, { force: true });
     }
@@ -137,6 +138,7 @@ export function createWorker({ storageDir, engine, scan, metadata, list }) {
   function pause() {
     return serial(async () => {
       paused = true;
+      await audit('worker_paused');
       if (active) {
         const job = active;
         job.controller.abort();
@@ -149,8 +151,9 @@ export function createWorker({ storageDir, engine, scan, metadata, list }) {
   }
 
   function resume() {
-    return serial(() => {
+    return serial(async () => {
       paused = false;
+      await audit('worker_resumed');
       schedule();
       return state();
     });

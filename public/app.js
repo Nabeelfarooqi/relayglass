@@ -268,19 +268,68 @@ async function checkPair(ids, phase) {
   }
 }
 
-el('evidence').addEventListener('click', () => {
+function incidentTimeline({ startedAt, finishedAt, files, requests, passed }) {
+  const count = list => list.filter(r => r.status === 423).length + ' of ' + list.length;
+  const lines = [
+    '# Incident timeline for the quarantine drill', '',
+    'Authorized simulation with harmless samples. The browser generated the repeated requests. They do not establish malicious intent.', '',
+    '**UTC window**  ' + startedAt + ' through ' + finishedAt, '',
+    '**Gateway result**  ' + (passed ? 'Drill passed.' : 'Incomplete or unexpected result. Review the evidence.') +
+      ' The browser recorded HTTP 423 on ' + count(requests) + ' download attempts in this run.', '',
+    '## Files under review', '',
+  ];
+  const events = [];
+  for (const file of files) {
+    const checks = requests.filter(r => r.id === file.id);
+    lines.push('### ' + file.name, '',
+      '- File ID `' + file.id + '`',
+      '- SHA-256 `' + file.sha256 + '`',
+      '- Fingerprint verdict at last observation — ' + verdicts[file.scan.status],
+      '- HTTP 423 responses — ' + count(checks), '');
+    for (const entry of file.history) {
+      events.push({ at: entry.at, id: file.id, detail: entry.event });
+    }
+  }
+  for (const request of requests) {
+    const result = request.status === 0 ? 'unreadable response' :
+      typeof request.status === 'number' ? 'HTTP ' + request.status : request.status;
+    events.push({ at: request.at, id: request.id, detail: 'Download GET (' + request.phase + ') — ' + result });
+  }
+  lines.push('## Event timeline', '',
+    'Scan events use the gateway clock. Request results use the browser clock. All times are UTC.', '',
+    '| UTC | File ID | Observation |', '| --- | --- | --- |');
+  for (const event of events.sort((a, b) => a.at.localeCompare(b.at))) {
+    lines.push('| ' + event.at + ' | `' + event.id + '` | ' + event.detail + ' |');
+  }
+  lines.push('', '## Response and verification', '',
+    '1. Keep the samples quarantined. Preserve the JSON evidence and review any response other than HTTP 423.',
+    '2. In Wazuh, filter by each file ID above using `data.qg_file_id` and `rule.id:110504`. The lab rule looks for five HTTP 423 denials for one file ID within 60 seconds.',
+    '3. Compare alert times and file IDs with the gateway records. This report does not verify Wazuh alerts. If a match is missing, check event ingestion and rule loading before closing the case.', '',
+    '## Analyst follow-up', '',
+    '- [ ] Record the observed Wazuh alert IDs or explain any missing matches.',
+    '- [ ] Decide whether to close this drill or investigate a discrepancy. Cite one timestamp and the corresponding file ID.', '');
+  return lines.join('\n');
+}
+
+function saveReport(content, type, extension) {
   const downloadLink = document.createElement('a');
-  const blob = new Blob([JSON.stringify(evidence, null, 2)], { type: 'application/json' });
+  const blob = new Blob([content], { type });
   downloadLink.href = URL.createObjectURL(blob);
-  downloadLink.download = 'quarantine-drill-' + evidence.startedAt.replace(/[:.]/g, '-') + '.json';
+  downloadLink.download = 'quarantine-drill-' + evidence.startedAt.replace(/[:.]/g, '-') + extension;
   downloadLink.click();
   setTimeout(() => URL.revokeObjectURL(downloadLink.href), 30000);
-});
+}
+
+el('evidence').addEventListener('click', () =>
+  saveReport(JSON.stringify(evidence, null, 2), 'application/json', '.json'));
+el('timeline').addEventListener('click', () =>
+  saveReport(incidentTimeline(evidence), 'text/markdown;charset=utf-8', '.md'));
 
 async function drill() {
   evidence = { startedAt: new Date().toISOString(), engine: 'sha256', files: [], requests: [], passed: false };
   el('result').hidden = false;
   el('evidence').hidden = true;
+  el('timeline').hidden = true;
   el('drill-panel').dataset.active = 'true';
   show('drill-label', 'Running…');
   for (const id of ['during', 'after']) {
@@ -330,6 +379,7 @@ async function drill() {
   } finally {
     evidence.finishedAt = new Date().toISOString();
     el('evidence').hidden = !evidence.requests.length;
+    el('timeline').hidden = !evidence.requests.length;
     el('drill-panel').dataset.active = 'false';
     show('drill-label', 'Run drill');
     if (resumeNeeded) {

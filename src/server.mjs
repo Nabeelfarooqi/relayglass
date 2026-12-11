@@ -73,7 +73,7 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-export async function createGateway({ storageDir, engine, scan }) {
+export async function createGateway({ storageDir, engine, scan, audit = () => {} }) {
   await mkdir(storageDir, { recursive: true, mode: 0o700 });
   async function metadata(id) {
     const file = JSON.parse(await readFile(join(storageDir, id, 'metadata.json'), 'utf8'));
@@ -88,7 +88,7 @@ export async function createGateway({ storageDir, engine, scan }) {
     return files.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
   }
 
-  const worker = engine === undefined ? null : createWorker({ storageDir, engine, scan, metadata, list });
+  const worker = engine === undefined ? null : createWorker({ storageDir, engine, scan, metadata, list, audit });
   let ready;
   const server = createServer(async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -107,6 +107,7 @@ export async function createGateway({ storageDir, engine, scan }) {
       await ready;
       if (path === '/api/files' && req.method === 'POST') {
         const file = await quarantine(req, storageDir, engine);
+        await audit('upload', file, 201);
         worker?.enqueue(file.id);
         return json(res, 201, { file });
       }
@@ -126,7 +127,8 @@ export async function createGateway({ storageDir, engine, scan }) {
       }
       const match = downloadPath.exec(path);
       if (match && (req.method === 'GET' || req.method === 'HEAD')) {
-        await metadata(match[1]);
+        const file = await metadata(match[1]);
+        await audit('download_denied', file, 423);
         // A future release gate belongs here, before opening the private payload.
         throw new RequestError(423, 'File is quarantined. Download locked.');
       }
