@@ -28,7 +28,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: powershell
         run: .\test\windows-smoke.ps1
-      - name: Upload a sample and open the locked URL in Chrome
+      - name: Run the Chrome drill and inspect its real Wazuh decisions
         if: runner.os == 'Linux'
         run: |
           python3 -m venv "$RUNNER_TEMP/gateway-browser"
@@ -42,12 +42,11 @@ jobs:
         if: runner.os == 'Linux'
         with:
           name: gateway-preview
-          path: gateway-preview.png
+          path: |
+            gateway-preview.png
+            gateway-mobile.png
           retention-days: 7
           if-no-files-found: error
-      - name: Replay the actual Chrome drill in an isolated Wazuh manager
-        if: runner.os == 'Linux'
-        run: node soc/replay.mjs
       - name: Run the release-policy exercise when implemented
         if: ${{ hashFiles('src/release-policy.mjs') != '' }}
         run: npm run test:policy

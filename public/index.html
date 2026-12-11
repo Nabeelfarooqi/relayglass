@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#081015">
-  <title>File Quarantine Gateway</title>
+  <meta name="theme-color" content="#0a0e13">
+  <title>J.A.R.V.I.S. | Quarantine Console</title>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
+  <a class="skip" href="#overview">Skip to console</a>
   <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5z"/><path d="m8.5 11.5 2.4 2.4 4.8-5"/></symbol>
     <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z"/></symbol>
@@ -17,19 +18,24 @@
     <symbol id="lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
     <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6m-5.7-5a8 8 0 0 1 15.4 1m0 5a8 8 0 0 1-15.4-1"/></symbol>
     <symbol id="file-icon" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H5V3zm8 0v5h5M9 13h6m-6 4h5"/></symbol>
+    <symbol id="guide-icon" viewBox="0 0 24 24"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V4H4v11h4"/></symbol>
   </svg>
-  <header>
-    <div class="wrap bar">
-      <div class="brand">
-        <svg class="icon brand-mark" aria-hidden="true"><use href="#shield"/></svg>
-        <h1>File Quarantine Gateway</h1>
-      </div>
-      <div class="controls">
-        <span class="worker-info">
-          <span id="worker-state" role="status">Connecting</span>
-          <span id="engine"></span>
-        </span>
-        <button id="toggle-worker" disabled>
+  <header class="masthead">
+    <div class="wrap topbar">
+      <a href="#overview" class="brand" aria-label="J.A.R.V.I.S. overview">
+        <span class="reactor" aria-hidden="true"><i></i></span>
+        <span class="wordmark">J.A.R.V.I.S.</span>
+      </a>
+      <nav aria-label="Console sections">
+        <a class="nav-link active" aria-current="location" href="#overview">Overview</a>
+        <a class="nav-link" href="#evidence-workspace">Evidence</a>
+        <a class="nav-link" href="#wazuh">Wazuh</a>
+      </nav>
+      <div class="worker-controls">
+        <span id="worker-state" role="status">Connecting</span>
+        <button id="toggle-worker" class="small" disabled>
           <svg class="icon" aria-hidden="true"><use id="toggle-icon" href="#pause"/></svg>
           <span id="toggle-label">Pause scanner</span>
         </button>
@@ -37,118 +43,128 @@
     </div>
   </header>
 
-  <main class="wrap">
+  <main id="overview" class="wrap">
     <p id="connection-error" class="error" role="alert"></p>
-    <section id="drill-panel" class="panel" aria-labelledby="drill-title">
-      <div class="intro">
-        <p class="eyebrow">Local security lab</p>
-        <h2 id="drill-title">Can a file slip through?</h2>
-        <p class="description">Pause the scanner, upload two harmless samples and test both download links before and after recovery.</p>
-        <div class="drill-action">
+    <section id="drill-panel" class="hero" aria-labelledby="drill-title">
+      <div class="hero-image" aria-hidden="true"></div>
+      <div class="hero-copy">
+        <p class="overline hero-kicker"><span></span>Security operations</p>
+        <h1 id="drill-title">Quarantine<br><em>Console</em></h1>
+        <p class="hero-description">Test whether a file stays locked when its scanner goes offline. Trace each decision from upload to alert.</p>
+        <div class="hero-actions">
           <button id="drill" class="primary" disabled aria-describedby="drill-info">
             <svg class="icon" aria-hidden="true"><use href="#play"/></svg>
             <span id="drill-label">Run drill</span>
           </button>
-          <p id="drill-info">Two files, 20 download requests</p>
+          <button id="open-guide" class="guide-button">
+            <svg class="icon" aria-hidden="true"><use href="#guide-icon"/></svg>Brief me
+          </button>
         </div>
+        <p id="drill-info" class="micro">Two files, 20 download requests</p>
       </div>
-      <div class="telemetry">
-        <svg class="diagram" viewBox="0 0 320 174" aria-hidden="true" fill="none" stroke="currentColor">
-          <defs>
-            <linearGradient id="surface" x2="0.3" y2="1"><stop stop-color="#0f343b"/><stop offset="1" stop-color="#105455"/></linearGradient>
-            <path id="layer" d="m160 52 74 35-74 35-74-35z"/>
-          </defs>
-          <g opacity=".25" stroke-dasharray="2 5">
-            <path d="M12 47h73l76 38 74-38h73M12 127h73l76-38 74 38h73M86 87v44m148-44v44m-74-44v78"/>
-          </g>
-          <use href="#layer" transform="translate(0 38)" opacity=".2"/>
-          <use href="#layer" transform="translate(0 26)" opacity=".4"/>
-          <use href="#layer" transform="translate(0 13)" opacity=".7"/>
-          <use href="#layer" fill="url(#surface)" stroke-width="1.5"/>
-          <path d="M6 87h80m148 0h80" opacity=".5"/>
-          <path class="signal" d="M6 87h80m148 0h80" stroke-dasharray="3 14" stroke-width="3"/>
-          <path d="m160 13 33 12v25q0 32-33 49-33-17-33-49V25z" fill="#0a252d" stroke-width="2"/>
-          <rect x="147" y="48" width="26" height="20" rx="4" fill="currentColor" stroke="none"/>
-          <path d="M152 49V42a8 8 0 0 1 16 0v7" stroke-width="3"/>
-          <path d="M160 56v5" stroke="#0a252d" stroke-linecap="round" stroke-width="3"/>
-        </svg>
-        <dl class="checks">
-          <div><dt>Scanner paused</dt><dd id="during">—</dd></div>
-          <div><dt>After recovery</dt><dd id="after">—</dd></div>
-        </dl>
-      </div>
-      <div id="result" hidden>
-        <p id="drill-status" role="status" aria-live="polite"></p>
-        <button id="evidence" hidden>Download evidence</button>
-        <button id="timeline" title="Save the incident timeline as Markdown" hidden>Save timeline</button>
+      <div class="hero-edge" aria-hidden="true"></div>
+    </section>
+
+    <section class="metrics" aria-label="Gateway measurements">
+      <div class="metric"><span class="metric-mark"></span><div><h2>Files in quarantine</h2><p id="metric-files">—</p></div></div>
+      <div class="metric gold"><span class="metric-mark"></span><div><h2>Signature matches</h2><p id="metric-matches">—</p></div></div>
+      <div class="metric"><span class="metric-mark"></span><div><h2>Drill denials</h2><p id="metric-denials">—</p></div></div>
+      <div class="metric"><span class="metric-mark"></span><div><h2>Scan engine</h2><p id="engine">Connecting</p></div></div>
+    </section>
+
+    <section id="result" class="drill-report" aria-labelledby="drill-report-heading" hidden>
+      <div class="drill-head"><span class="live-dot" aria-hidden="true"></span><h2 id="drill-report-heading">Drill results</h2></div>
+      <dl class="checks">
+        <div><dt>Scanner paused</dt><dd id="during">—</dd></div>
+        <div><dt>After recovery</dt><dd id="after">—</dd></div>
+      </dl>
+      <p id="drill-status" role="status" aria-live="polite"></p>
+      <div class="result-actions"><a class="result-link" href="#wazuh">View Wazuh</a><button id="evidence" class="small" hidden>Download evidence</button><button id="timeline" class="small" hidden>Save timeline</button></div>
+    </section>
+
+    <section id="evidence-workspace" class="workspace-section" aria-labelledby="evidence-title">
+      <div class="section-title"><h2 id="evidence-title">Evidence workspace</h2><span class="rule-line"></span><span class="section-note">Local files</span></div>
+      <div class="workspace">
+        <section class="panel queue" aria-labelledby="queue-title">
+          <div class="panel-head"><div class="title-with-icon"><svg class="icon" aria-hidden="true"><use href="#file-icon"/></svg><h3 id="queue-title">File queue</h3><span class="count" id="list-status">—</span></div>
+            <button id="refresh" class="icon-button" aria-label="Refresh file list" title="Refresh file list"><svg class="icon" aria-hidden="true"><use href="#refresh-icon"/></svg></button>
+          </div>
+          <div class="panel-content">
+            <form id="upload-form">
+              <label for="file" class="picker"><svg class="icon" aria-hidden="true"><use href="#upload-icon"/></svg><span id="file-label">Choose a sample file</span><input id="file" type="file" required aria-describedby="limit"></label>
+              <button id="upload" type="submit" disabled>Upload to quarantine</button>
+            </form>
+            <p class="hint" id="limit">Harmless samples only, up to 5 MiB each.</p>
+            <p id="upload-status" class="feedback" role="status"></p>
+            <p id="empty" class="empty-text">Loading files…</p>
+            <ul id="file-list" aria-label="Files in quarantine"></ul>
+          </div>
+        </section>
+
+        <section class="panel inspector" aria-labelledby="review-title">
+          <div class="panel-head"><div class="title-with-icon"><svg class="icon" aria-hidden="true"><use href="#shield"/></svg><h3 id="review-title">File inspector</h3></div><span class="locked"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Release locked</span></div>
+          <div class="panel-content">
+            <div id="welcome">
+              <p>Run the drill or select a file to inspect its fingerprint and test its direct link.</p>
+              <dl id="hash-key">
+                <dt class="badge" data-status="blocked">Blocked</dt><dd>The fingerprint matched a blocked sample.</dd>
+                <dt class="badge" data-status="no_match">No match</dt><dd>This fingerprint is absent from the blocklist.</dd>
+              </dl>
+              <p id="av-key" hidden>ClamAV records a verdict for each file. If a scan fails, check the daemon and retry.</p>
+            </div>
+            <div id="download-check" hidden>
+              <div class="file-heading"><h4 id="selected-name" dir="auto" tabindex="-1"></h4><span class="badge" id="verdict"></span></div>
+              <p id="detail"></p><button id="retry" class="small" hidden>Retry scan</button>
+              <dl class="facts">
+                <div><dt>File ID</dt><dd id="selected-id"></dd></div>
+                <div><dt>Engine</dt><dd id="scan-engine"></dd></div>
+                <div><dt>Attempts</dt><dd id="attempts"></dd></div>
+                <div><dt>SHA-256</dt><dd class="fingerprint"><span id="hash"></span><button id="copy-hash" class="small">Copy hash</button></dd></div>
+              </dl>
+              <div class="section-heading divider"><h4>Direct download</h4><button id="check" class="small">Test download</button></div>
+              <code id="request-path"></code><output id="response" class="feedback" aria-live="polite"></output>
+              <h4 class="divider">File history <span class="section-note">UTC</span></h4><ol id="history"></ol>
+            </div>
+          </div>
+        </section>
       </div>
     </section>
 
-    <div class="workspace">
-      <section class="panel" aria-labelledby="intake-title">
-        <h2 id="intake-title">File intake</h2>
-        <form id="upload-form">
-          <label for="file" class="picker">
-            <svg class="icon" aria-hidden="true"><use href="#upload-icon"/></svg>
-            <span id="file-label">Choose a sample file</span>
-            <input id="file" type="file" required aria-describedby="limit">
-          </label>
-          <button id="upload" type="submit" disabled>Upload to quarantine</button>
-        </form>
-        <p class="hint" id="limit">Use harmless test files only, up to 5 MiB.</p>
-        <p id="upload-status" class="feedback" role="status"></p>
-        <div class="section-heading divider">
-          <h2>Quarantine <span id="list-status"></span></h2>
-          <button id="refresh" class="compact" aria-label="Refresh file list" title="Refresh file list">
-            <svg class="icon" aria-hidden="true"><use href="#refresh-icon"/></svg>
-          </button>
-        </div>
-        <p id="empty" class="hint">Loading files…</p>
-        <ul id="file-list" aria-label="Files in quarantine"></ul>
-      </section>
-
-      <section class="panel inspector" aria-labelledby="review-title">
-        <div class="section-heading">
-          <h2 id="review-title">File inspector</h2>
-          <span class="locked"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Release disabled</span>
-        </div>
-        <div id="welcome">
-          <p>Run the drill or upload a file to inspect its scan history and test its direct link.</p>
-          <h3>What to look for</h3>
-          <dl id="hash-key">
-            <dt class="badge" data-status="blocked">Blocked</dt>
-            <dd>The file matches the fingerprint of our harmless test sample.</dd>
-            <dt class="badge" data-status="no_match">No match</dt>
-            <dd>Its fingerprint differs. Other threats could still be present.</dd>
-          </dl>
-          <p id="av-key" hidden>ClamAV reports its verdict for each file. If a scan fails, check the scanner and retry the file.</p>
-          <p class="hint">A locked link returns HTTP 423. Every file stays in quarantine until reviewer access is implemented.</p>
-        </div>
-        <div id="download-check" hidden>
-          <div class="file-heading">
-            <svg class="icon" aria-hidden="true"><use href="#file-icon"/></svg>
-            <h3 id="selected-name" dir="auto"></h3>
-            <span class="badge" id="verdict"></span>
+    <section class="workspace-section" id="wazuh" aria-labelledby="wazuh-title">
+      <div class="section-title"><h2 id="wazuh-title">Wazuh findings</h2><span class="rule-line"></span><span class="section-note">Offline replay</span></div>
+      <div class="panel">
+        <div class="panel-head"><div class="title-with-icon"><span class="live-dot" aria-hidden="true"></span><h3 id="wazuh-state" role="status">Checking for a report</h3></div><button id="wazuh-refresh" class="small"><svg class="icon" aria-hidden="true"><use href="#refresh-icon"/></svg>Refresh</button></div>
+        <div class="panel-content">
+          <p id="wazuh-summary">Reading the latest local Wazuh report…</p>
+          <div class="replay-action"><button id="run-wazuh" class="primary" disabled><svg class="icon" aria-hidden="true"><use href="#play"/></svg><span id="run-wazuh-label">Run Wazuh replay</span></button><p class="hint">Requires Docker Desktop with Linux containers. The first download can take several minutes.</p></div>
+          <p id="wazuh-job" role="status" class="feedback"></p>
+          <div id="wazuh-detail" hidden>
+            <div class="soc-picker"><h4>Replay files</h4><ul id="wazuh-files" aria-label="Files in this replay"></ul></div>
+            <div class="soc-file"><div><p class="micro">Selected file ID</p><code id="wazuh-selected"></code></div><button id="inspect-wazuh-file" class="small">Inspect file <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button></div>
+            <div class="table-wrap" tabindex="0" aria-label="Wazuh event results"><table><caption class="sr-only">Recorded Wazuh rule decisions for the selected file</caption><thead><tr><th>UTC</th><th>Rule</th><th>Finding</th><th>Level</th></tr></thead><tbody id="wazuh-rows"></tbody></table></div>
           </div>
-          <p id="detail"></p>
-          <button id="retry" hidden>Retry scan</button>
-          <dl class="facts">
-            <div><dt>Engine</dt><dd id="scan-engine"></dd></div>
-            <div><dt>Attempts</dt><dd id="attempts"></dd></div>
-            <div><dt>SHA-256</dt><dd class="fingerprint"><span id="hash"></span><button id="copy-hash" class="compact">Copy hash</button></dd></div>
-          </dl>
-          <div class="section-heading divider">
-            <h3>Direct download check</h3>
-            <button id="check">Test download</button>
-          </div>
-          <code id="request-path"></code>
-          <output id="response" class="feedback" aria-live="polite"></output>
-          <h3 class="divider">File history <span class="hint">UTC</span></h3>
-          <ol id="history"></ol>
+          <details id="replay-instructions">
+            <summary>Run from PowerShell</summary>
+            <p>After the drill, start Docker Desktop with Linux containers. In PowerShell, run this command from the project folder. The findings appear here when Wazuh finishes.</p>
+            <div class="command"><code id="replay-command">.&#92;Replay-Wazuh.cmd</code><button id="copy-replay" class="small">Copy command</button></div>
+          </details>
         </div>
-      </section>
-    </div>
-    <footer>Local prototype. Files stay on this computer. Use synthetic samples only.</footer>
+      </div>
+    </section>
+    <footer><span>File Quarantine Gateway</span><span>Local security lab</span></footer>
   </main>
+
+  <dialog id="operator-guide" aria-labelledby="guide-title">
+    <div class="panel-head"><div class="title-with-icon"><svg class="icon" aria-hidden="true"><use href="#guide-icon"/></svg><h2 id="guide-title">How it works</h2></div><button id="close-guide" class="small" autofocus>Close</button></div>
+    <div class="panel-content">
+      <div class="briefing"><p id="operator-brief"></p><button type="button" id="speak-brief" class="small" hidden>Read briefing aloud</button></div>
+      <ol class="guide-steps">
+        <li><h3>Hold every upload</h3><p>The gateway stores the bytes outside the website. Each upload gets a unique file ID and a SHA-256 fingerprint.</p></li>
+        <li><h3>Test both links</h3><p>The drill pauses the scanner and tries each link five times. After scanning resumes, it repeats the checks. HTTP 423 means the gateway refused a download.</p></li>
+        <li><h3>Compare the evidence</h3><p>The default scanner matches one harmless training file by fingerprint. Select either record to compare its verdict, history and measured response.</p></li>
+        <li><h3>Investigate the alert</h3><p>Replay the recorded events in Wazuh. Rule 110504 looks for five denials against one file within 60 seconds. Rule 110501 records a signature match. Use the file ID and times to explain each alert.</p></li>
+      </ol>
+    </div>
+  </dialog>
 </body>
 </html>

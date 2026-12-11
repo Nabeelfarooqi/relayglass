@@ -6,6 +6,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strict as assert } from 'node:assert';
+import { reportName, saveReport } from '../src/soc-report.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const verify = process.argv[2] === '--verify';
@@ -100,10 +101,12 @@ async function main() {
     assert.deepEqual(decisions.map(d => d.level), [3, 7, 5, 3, 3, 3, 3, 9, 3, 3, 3, 3, 3]);
     console.log('Wazuh passed the same-file threshold and five-file negative control.');
   } else {
+    await saveReport(join(homedir(), '.file-quarantine-gateway', reportName), rows);
+    console.log('Saved the completed replay to the gateway console.');
     const correlated = new Set(rows.filter(row => row.rule === 110504).map(row => row.file));
     console.log('Files with a repeated-denial alert (110504): ' + correlated.size + ' of 2.');
     console.log('Compare these IDs with Save timeline. Replay time is compressed. This is an offline rule check.');
-    if (correlated.size !== 2) process.exitCode = 1;
+    if (correlated.size !== 2) process.exitCode = 2;
   }
 }
 

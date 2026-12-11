@@ -4,12 +4,15 @@ import { mkdir, mkdtemp, open, readFile, readdir, rename, rm, writeFile } from '
 import { join } from 'node:path';
 import { retryFileAccess } from './storage.mjs';
 import { createWorker, transition } from './worker.mjs';
+import { readReport } from './soc-report.mjs';
 
 const limit = 5 * 1024 * 1024;
 const assets = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
+  ['/briefing.js', ['briefing.js', 'text/javascript; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+  ['/workshop.webp', ['workshop.webp', 'image/webp']],
 ]);
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const publishedId = new RegExp('^' + uuid + '$');
@@ -74,7 +77,7 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-export async function createGateway({ storageDir, engine, scan, audit = () => {} }) {
+export async function createGateway({ storageDir, engine, scan, audit = () => {}, reportPath, replayJob }) {
   await mkdir(storageDir, { recursive: true, mode: 0o700 });
   async function metadata(id) {
     const path = join(storageDir, id, 'metadata.json');
@@ -107,6 +110,23 @@ export async function createGateway({ storageDir, engine, scan, audit = () => {}
       }
       const path = req.url.split('?')[0];
       await ready;
+      if (path === '/api/soc/report' && req.method === 'GET') {
+        const job = replayJob?.state();
+        return json(res, 200, { report: await readReport(reportPath), job });
+      }
+      if (replayJob && path === '/api/soc/replay' && req.method === 'POST') {
+        req.resume();
+        if (req.headers.origin !== 'http://' + host || req.headers['x-gateway-control'] !== '1') {
+          throw new RequestError(403, 'Start a replay from the local gateway console.');
+        }
+        if (req.url !== path || req.headers['transfer-encoding'] ||
+            (req.headers['content-length'] ?? '0') !== '0') {
+          throw new RequestError(400, 'This action accepts no parameters.');
+        }
+        const result = replayJob.start();
+        if (result.error) throw new RequestError(result.statusCode, result.error);
+        return json(res, result.statusCode, { job: result.job });
+      }
       if (path === '/api/files' && req.method === 'POST') {
         const file = await quarantine(req, storageDir, engine);
         await audit('upload', file, 201);
@@ -158,5 +178,6 @@ export async function createGateway({ storageDir, engine, scan, audit = () => {}
     });
     server.once('close', worker.stop);
   }
+  if (replayJob) server.once('close', replayJob.stop);
   return server;
 }

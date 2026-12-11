@@ -1,4 +1,5 @@
 .DS_Store
 node_modules/
 /gateway-preview.png
+/gateway-mobile.png
 quarantine-drill-*.json

@@ -1,10 +1,10 @@
-# File Quarantine Gateway
+# J.A.R.V.I.S. Quarantine Console
 
 [![Checks](https://github.com/Nabeelfarooqi/relayglass/actions/workflows/check.yml/badge.svg)](https://github.com/Nabeelfarooqi/relayglass/actions/workflows/check.yml)
 
 A claims portal receives a document. The scanner goes offline, but a reviewer already has the link. Can the reviewer still retrieve the document?
 
-This local security project accepts real uploads, checks file fingerprints, records scan attempts and tests the download endpoint during an interruption. It also supports a local ClamAV daemon. **Version 0.2 keeps every file locked**, including files with a clean scanner result. Reviewer sign-in and controlled release are the next milestone.
+This Windows-friendly home SOC lab uses a J.A.R.V.I.S.-inspired interface to investigate real requests against a local file gateway. The browser gathers evidence, a Node.js worker scans the uploaded bytes, and a Wazuh manager in Docker evaluates the recorded events. Every upload stays in quarantine in this version. Reviewer sign-in and controlled release are the next milestone.
 
 [Read the measured incident report](soc/incident-001.md) · [Inspect the Wazuh rules](soc/gateway_rules.xml) · [Build the home SOC](soc/README.md)
 
@@ -12,15 +12,42 @@ This local security project accepts real uploads, checks file fingerprints, reco
 
 ## Start on Windows
 
-1. With [Node.js 24 or later](https://nodejs.org/en/download) installed, use **Code → Download ZIP** and **Extract All**. Keep an existing working copy separate so you preserve your edits.
-2. Open the extracted project folder and double-click **Start-Gateway.cmd**. Leave the console open. If the browser does not open automatically, visit [127.0.0.1:3100](http://127.0.0.1:3100).
-3. Click **Run drill**, then **Download evidence** and **Save timeline**. Use only harmless, fictional samples. Press **Ctrl+C** in the console to stop.
+Open Windows PowerShell with Git and Node.js 24 or later installed. Run these commands to download or update the private repo in your user folder. If Git asks, sign in with the GitHub account that owns the repo.
 
-The default drill needs no Docker, API keys or npm packages. On macOS, Linux or Windows, you can also open a terminal in the project folder and run `node src/start.mjs`.
+```powershell
+$lab = Join-Path $env:USERPROFILE 'jarvis-soc'
+if (Test-Path -LiteralPath "$lab\.git") {
+    git -C $lab pull --ff-only
+} else {
+    git clone https://github.com/Nabeelfarooqi/relayglass.git $lab
+}
+if ($LASTEXITCODE -eq 0) { & "$lab\Start-Gateway.cmd" }
+```
 
-## Investigate with Wazuh
+Leave the window open. At [the local console](http://127.0.0.1:3100), choose **Run drill**. Open the operator guide for a briefing based on the current queue, download checks and latest replay. If the browser provides a local English voice, **Read briefing aloud** reads it on demand. **Download evidence** saves the request measurements. **Save timeline** writes the events in time order.
 
-With Docker Desktop running Linux containers, double-click **Replay-Wazuh.cmd** after the drill. The manager tests your actual local gateway events against [five Wazuh rules](soc/gateway_rules.xml). Find the alert for five locked requests against a single file in 60 seconds, compare the file ID with your Markdown timeline and explain why this burst happened. [The home SOC guide](soc/README.md) covers replay, a negative control, a rule you can tune, response decisions and optional continuous monitoring in a lab VM.
+After the drill, open **Wazuh** in the console and select **Run Wazuh replay**. Docker Desktop must be running in Linux container mode. The first run downloads the official manager image. When replay finishes, select a file under **Wazuh findings** and inspect its rule decisions. The timestamp and file IDs identify which drill produced the report.
+
+You can also start the same replay from a second PowerShell window. Leave the gateway window open.
+
+```powershell
+$lab = Join-Path $env:USERPROFILE 'jarvis-soc'
+node "$lab\soc\replay.mjs"
+```
+
+Press **Ctrl+C** in the gateway window to stop the server.
+
+## How the investigation works
+
+| What you do | What the system does | What to look for |
+| --- | --- | --- |
+| Run the drill | The browser pauses the worker and sends two harmless uploads to the local gateway. | Each file receives a unique ID. Both start in quarantine. |
+| Watch the two sets of checks | The browser requests both files before and after the worker resumes. | Five requests per file in each phase produce twenty measurements. HTTP 423 means the server refused a download. |
+| Open the file inspector | The scanner hashes the stored bytes and compares the digest with the training blocklist. | Only the training sample matches. The other sample receives a “No match” verdict. |
+| Replay the events | Wazuh reads the actual gateway records and applies the XML rules. | Rule 110501 is a signature match. Rule 110504 flags five denials for one file in a minute. Both files can trigger the second rule. |
+| Save a timeline | The browser joins its response codes with the gateway history by file ID. | Record whose drill caused the burst and which evidence supports that conclusion. |
+
+Explore the five Wazuh rules, the negative control with five different file IDs, and instructions for continuous monitoring in a lab VM in the [home SOC guide](soc/README.md). For a separate real antivirus exercise, enable the optional local ClamAV daemon.
 
 ## What the drill measures
 

@@ -3,6 +3,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createGateway } from './server.mjs';
 import { createAudit } from './audit.mjs';
+import { reportName } from './soc-report.mjs';
+import { createReplayJob } from './replay-job.mjs';
 import { mkdir } from 'node:fs/promises';
 
 const home = join(homedir(), '.file-quarantine-gateway');
@@ -11,7 +13,15 @@ await mkdir(home, { recursive: true, mode: 0o700 });
 const auditPath = join(home, 'events.jsonl');
 const audit = await createAudit(auditPath);
 const engine = process.env.GATEWAY_SCANNER ?? 'sha256';
-const server = await createGateway({ storageDir, engine, audit });
+const server = await createGateway({
+  storageDir, engine, audit, reportPath: join(home, reportName), replayJob: createReplayJob(),
+});
+function shutdown() {
+  server.close();
+  server.closeAllConnections();
+}
+process.once('SIGINT', shutdown);
+process.once('SIGTERM', shutdown);
 server.on('error', error => {
   console.error(error.code === 'EADDRINUSE' ? 'Port 3100 is in use. Close the other gateway before restarting.' : error.message);
   process.exitCode = 1;

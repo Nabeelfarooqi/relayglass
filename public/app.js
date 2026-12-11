@@ -1,3 +1,5 @@
+import { openBriefing, closeBriefing } from './briefing.js';
+
 const el = id => document.getElementById(id);
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 const route = id => '/api/files/' + encodeURIComponent(id);
@@ -15,6 +17,12 @@ let checking = false;
 let requestVersion = 0;
 let refreshing = false;
 let evidence;
+let socReport;
+let reportLoading = false;
+let selectedReportFile;
+let replayJob;
+let startingReplay = false;
+
 
 function show(id, message, error = false) {
   const target = el(id);
@@ -46,6 +54,7 @@ function controls() {
     : '';
   el('drill').disabled = disabled || Boolean(reason);
   if (!busy) show('drill-info', reason || 'Two files, 20 download requests');
+  updateReplayButton();
 }
 
 function inspect(id) {
@@ -63,6 +72,7 @@ function inspect(id) {
   if (!file) return;
   const scan = file.scan;
   show('selected-name', file.name);
+  show('selected-id', file.id);
   show('request-path', 'GET ' + download(file.id));
   badge(el('verdict'), scan?.status);
   show('detail', scan?.detail || 'No scan details recorded.');
@@ -109,6 +119,8 @@ function renderFiles(next, preferredId) {
     if (focused) rows.find(r => r.firstChild.dataset.id === focused)?.firstChild.focus({ preventScroll: true });
   }
   show('list-status', files.length);
+  show('metric-files', files.length);
+  show('metric-matches', files.filter(file => ['blocked', 'infected'].includes(file.scan?.status)).length);
   el('empty').hidden = files.length > 0;
   show('empty', 'No files in quarantine yet.');
   if (!changed && !preferredId) return;
@@ -260,6 +272,7 @@ async function checkPair(ids, phase) {
     }));
     locked += statuses.filter(code => code === 423).length;
     show(phase, locked + ' / ' + (round + 1) * 2 + ' locked');
+    show('metric-denials', evidence.requests.filter(request => request.status === 423).length);
     if (statuses.some(code => code !== 423)) {
       el(phase).dataset.unexpected = 'true';
       throw new Error('Expected HTTP 423 for both links. Received ' + statuses.join(' and ') + '.');
@@ -328,6 +341,7 @@ el('timeline').addEventListener('click', () =>
 async function drill() {
   evidence = { startedAt: new Date().toISOString(), engine: 'sha256', files: [], requests: [], passed: false };
   el('result').hidden = false;
+  show('metric-denials', 0);
   el('evidence').hidden = true;
   el('timeline').hidden = true;
   el('drill-panel').dataset.active = 'true';
@@ -392,8 +406,184 @@ async function drill() {
   }
 }
 
+el('open-guide').addEventListener('click', () => {
+  const guide = el('operator-guide');
+  guide.showModal();
+  openBriefing({ worker, files, evidence, report: socReport });
+});
+el('close-guide').addEventListener('click', () => el('operator-guide').close());
+el('operator-guide').addEventListener('close', () => {
+  closeBriefing();
+  el('open-guide').focus({ preventScroll: true });
+});
+
+const ruleTitles = new Map([
+  [110500, 'Gateway activity'],
+  [110501, 'File signature matched'],
+  [110502, 'Scanner error'],
+  [110503, 'Download denied'],
+  [110504, 'Repeated download denials'],
+]);
+
+function renderReportFile(id) {
+  const file = socReport?.files.find(item => item.id === id);
+  if (!file) return;
+  selectedReportFile = file.id;
+  for (const button of el('wazuh-files').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.id === id));
+  }
+  show('wazuh-selected', id);
+  el('inspect-wazuh-file').disabled = !files.some(item => item.id === id);
+  const rows = file.rows.map(decision => {
+    const row = document.createElement('tr');
+    row.dataset.rule = decision.rule;
+    const values = [decision.utc.slice(11, 23), decision.rule,
+      ruleTitles.get(Number(decision.rule)) ?? decision.event, decision.level];
+    for (const value of values) {
+      const cell = document.createElement('td');
+      cell.textContent = value;
+      row.append(cell);
+    }
+    row.firstChild.title = decision.utc;
+    return row;
+  });
+  el('wazuh-rows').replaceChildren(...rows);
+}
+
+function displayReport(report) {
+  const previous = socReport;
+  socReport = report;
+  el('wazuh-detail').hidden = !report;
+  show('wazuh-state', report ? 'Replay complete' : 'Awaiting replay');
+  if (!report) {
+    selectedReportFile = undefined;
+    show('wazuh-summary', 'Run the gateway drill, then select Run Wazuh replay to check its events against the local rules.');
+    return;
+  }
+  const generated = new Date(report.generatedAt);
+  const timestamp = generated.toISOString().replace('T', ' ').slice(0, 19);
+  const currentIds = evidence?.files.map(file => file.id) ?? [];
+  const matchesCurrent = currentIds.length && report.files.length === currentIds.length &&
+    report.files.every(file => currentIds.includes(file.id));
+  const context = matchesCurrent ? 'Matches the file IDs in your current drill.' :
+    currentIds.length ? 'This saved replay contains different file IDs from your current drill.' :
+    'Select a file to review the recorded rule decisions.';
+  const total = report.files.reduce((sum, file) => sum + file.rows.length, 0);
+  show('wazuh-summary', 'Saved ' + timestamp + ' UTC · ' + total + ' Wazuh decisions. ' + context);
+  if (previous?.generatedAt !== report.generatedAt) {
+    const buttons = report.files.map(file => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.dataset.id = file.id;
+      button.textContent = files.find(current => current.id === file.id)?.name ?? 'File ' + file.id.slice(0, 8);
+      button.title = file.id;
+      button.addEventListener('click', () => renderReportFile(file.id));
+      item.append(button);
+      return item;
+    });
+    el('wazuh-files').replaceChildren(...buttons);
+    const selected = report.files.find(file => file.id === selectedReportFile) ??
+      report.files.find(file => file.rows.some(row => Number(row.rule) === 110501)) ?? report.files[0];
+    if (selected) renderReportFile(selected.id);
+  }
+  el('inspect-wazuh-file').disabled = !files.some(file => file.id === selectedReportFile);
+}
+
+function updateReplayButton() {
+  const running = startingReplay || replayJob?.status === 'running';
+  const available = evidence?.passed || (
+    files.some(file => file.name === 'artwork.txt' && file.scan?.status === 'no_match') &&
+    files.some(file => file.name === 'flagged-demo.txt' && file.scan?.status === 'blocked')
+  );
+  el('run-wazuh').disabled = Boolean(busy || !worker || !replayJob || !available || running);
+  show('run-wazuh-label', running ? 'Replaying…' : 'Run Wazuh replay');
+}
+
+function updateReplayJob(job) {
+  replayJob = job;
+  const running = job?.status === 'running';
+  el('wazuh').dataset.running = String(running);
+  const message = job?.message ?? '';
+  show('wazuh-job', message, job?.status === 'error');
+  updateReplayButton();
+}
+
+async function refreshReport() {
+  if (reportLoading) return;
+  reportLoading = true;
+  el('wazuh-refresh').disabled = true;
+  try {
+    const data = await api('/api/soc/report');
+    displayReport(data.report);
+    updateReplayJob(data.job);
+  } catch {
+    el('wazuh-detail').hidden = true;
+    socReport = undefined;
+    updateReplayJob(undefined);
+    show('wazuh-state', 'Report unavailable');
+    show('wazuh-summary', 'The gateway could not read the local replay report. Check the gateway window and refresh.');
+  } finally {
+    reportLoading = false;
+    el('wazuh-refresh').disabled = false;
+  }
+}
+
+el('wazuh-refresh').addEventListener('click', refreshReport);
+el('run-wazuh').addEventListener('click', async () => {
+  if (el('run-wazuh').disabled) return;
+  startingReplay = true;
+  updateReplayButton();
+  show('wazuh-job', 'Starting the local Wazuh manager…');
+  try {
+    await control('/api/soc/replay');
+    await refreshReport();
+  } catch (error) {
+    await refreshReport();
+    if (replayJob?.status !== 'running') show('wazuh-job', error.message, true);
+  } finally {
+    startingReplay = false;
+    updateReplayButton();
+  }
+});
+el('inspect-wazuh-file').addEventListener('click', () => {
+  if (!files.some(file => file.id === selectedReportFile)) return;
+  inspect(selectedReportFile);
+  location.hash = 'evidence-workspace';
+  el('selected-name').focus({ preventScroll: true });
+});
+el('copy-replay').addEventListener('click', async () => {
+  const code = el('replay-command');
+  try {
+    await navigator.clipboard.writeText(code.textContent);
+    show('copy-replay', 'Copied');
+  } catch {
+    window.getSelection().selectAllChildren(code);
+    show('copy-replay', 'Copy selection');
+  }
+});
+const sections = ['overview', 'evidence-workspace', 'wazuh'];
+const navLinks = [...document.querySelectorAll('.nav-link')];
+function markSection() {
+  const y = Math.min(window.innerHeight * .3, 140);
+  const bottom = Math.ceil(window.scrollY + window.innerHeight) >= document.documentElement.scrollHeight;
+  const active = bottom ? 'wazuh' :
+    sections.filter(id => el(id).getBoundingClientRect().top <= y).at(-1) ?? sections[0];
+  for (const link of navLinks) {
+    const selected = link.hash === '#' + active;
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+window.addEventListener('scroll', markSection, { passive: true });
+window.addEventListener('resize', markSection);
+markSection();
 el('drill').addEventListener('click', () => perform(drill, 'drill-status'));
-refresh();
+refresh().then(refreshReport);
+setInterval(() => {
+  if (!document.hidden) refreshReport();
+}, 5000);
 setInterval(() => {
   if (!busy && !refreshing && !document.hidden) refresh();
 }, 1500);
