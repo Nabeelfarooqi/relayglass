@@ -1,54 +1,62 @@
 # File Quarantine Gateway
 
-A customer submits artwork and a reviewer gets a link. Should that link work while a security scan is pending? This standalone local starter implements the first boundary: accept an upload, keep its bytes private, and deny download even to someone who knows its exact URL.
+[![Checks](https://github.com/Nabeelfarooqi/relayglass/actions/workflows/check.yml/badge.svg)](https://github.com/Nabeelfarooqi/relayglass/actions/workflows/check.yml)
 
-## First run on Mac
+A claims portal receives a document. The scanner goes offline, but a reviewer already has the link. Can the reviewer still retrieve the document?
 
-Download the repository ZIP, extract it in Downloads and use Node.js 24:
+This local security project accepts real uploads, checks file fingerprints, records scan attempts and tests the download endpoint during an interruption. It also supports a local ClamAV daemon. **Version 0.2 keeps every file locked**, including files with a clean scanner result. Reviewer sign-in and controlled release are the next milestone.
 
-```bash
-cd "$HOME/Downloads/file-quarantine-gateway-main" && npm start
-```
+## Start on Windows
 
-Open <http://127.0.0.1:3100>. Choose `examples/sample-artwork.txt` from this project folder. Click **Upload to quarantine**, then **Test download** in the review panel. The browser sends a real request for the displayed URL. Expect HTTP 423 (Locked). Opening that URL directly in another tab returns the same denial. Stop the local server with Control+C. To run the integration tests from the project folder:
+1. With [Node.js 24 or later](https://nodejs.org/en/download) installed, use **Code → Download ZIP** and **Extract All**. Keep an existing working copy separate so you preserve your edits.
+2. Open the extracted project folder and double-click **Start-Gateway.cmd**. Leave the console open. If the browser does not open automatically, visit [127.0.0.1:3100](http://127.0.0.1:3100).
+3. Click **Run drill**, then **Download evidence**. Use only harmless, fictional samples. Press **Ctrl+C** in the console to stop.
 
-```bash
-npm test
-```
+The default drill needs no Docker, API keys or npm packages. On macOS, Linux or Windows, you can also open a terminal in the project folder and run `node src/start.mjs`.
 
-## What's implemented
+## What the drill measures
 
-The Node server binds to the loopback interface. The intake endpoint accepts a file of up to 5 MiB. It writes the bytes into a private staging directory, records metadata, and publishes the completed file by renaming the directory. Browser assets are served from a small fixed list. Uploaded names are display labels; the server chooses random storage IDs. Files survive an application restart. Local storage is `~/.file-quarantine-gateway/storage`.
+The browser pauses the worker, sends two small text uploads and tries each direct URL five times. It resumes the worker, waits for both decisions and repeats those ten GETs. Each request is expected to receive HTTP 423 Locked. A timeout, redirect or unknown ID fails the check.
 
-The current reviewer panel is a local demo without user accounts. Every accepted file stays quarantined. The direct download endpoint returns 423 for a known ID, including after a restart, and 404 for an unknown ID. The scanner, authentication and release workflow are future milestones. Use sample files for this local prototype.
-
-| File | Role |
-| --- | --- |
-| `src/start.mjs` | Starts the server on localhost and chooses the private storage directory. |
-| `src/server.mjs` | Receives uploads, enforces size and filename constraints, persists files and denies direct downloads. |
-| `public/` | Browser intake, queue and direct download check. |
-| `test/gateway.test.mjs` | Exercises the HTTP endpoints with temporary private storage and a real local listener. |
-| `exercises/release-policy.test.mjs` | Accepts a learner-written policy when its decisions pass the cases below. |
-
-## Your first implementation
-
-Create `src/release-policy.mjs`. Export a function called `mayRelease` that accepts an object containing `scanStatus` and `reviewerAuthorized`, and returns a boolean. Use this decision table:
-
-| Scanner verdict | Reviewer authorization | Release? |
+| Sample | Expected scan result | Reason |
 | --- | --- | --- |
-| clean | boolean true | Yes |
-| clean | missing, false or any other value | No |
-| pending, infected, error, missing or unfamiliar | any | No |
+| flagged-demo.txt | Blocked | Its exact SHA-256 fingerprint is on the training blocklist. |
+| artwork.txt | No match | No stored fingerprint matches. This says nothing about unknown threats. |
 
-Run `npm run test:policy` while you work. Initially it prints the missing-file instruction. This is a stand-alone exercise. The live endpoint stays locked until later milestones have trusted sources for both the scan verdict and reviewer identity. Your first design note should explain what happens if the scanner stops before recording its verdict.
+Download the JSON before leaving the page. Compare the file IDs, digests, histories and individual responses between phases. The export contains only the two drill records and their measurements. It is a browser-generated record, editable like any other JSON file. A successful run demonstrates denial in this build. Proving that access works **only** for the right reviewer requires a successful authorized download as a positive control in a future build.
 
-## Work timeline
+## Write a detection rule of your own
 
-| Suggested time | Build | Demonstrate |
+1. Create a new, harmless text file in Notepad. Upload it and copy its 64-character SHA-256 from **File inspector**.
+2. Stop the server. Add that digest as a second quoted entry inside the array in [src/blocked-hashes.mjs](src/blocked-hashes.mjs), keeping the original entry. Restart.
+3. Rename the file without editing it. Upload this copy. Its new ID should have the same fingerprint and a **Blocked** verdict. The earlier result stays in history.
+4. Change one letter, save and upload again. Compare the new digest and verdict. Explain why enforcing a filename rule would give different results.
+
+## Test an actual scanner outage
+
+Use [ClamAV setup and outage test](docs/clamav.md) for a real antivirus engine. In this mode the gateway sends only the file bytes over loopback. Stop the daemon while the gateway stays up, submit a new sample and inspect the error. Restart the daemon and retry. Check the attempt count, digest and direct URL. No scanner fallback occurs on a failed request.
+
+## Design and threat model
+
+- **Intake.** [src/server.mjs](src/server.mjs) streams up to 5 MiB per file, hashing the bytes as they arrive. The display name never selects a path. A random ID and a directory rename publish the payload and metadata together outside the website, following [OWASP file upload guidance](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+- **Worker.** [src/worker.mjs](src/worker.mjs) processes one job at a time. Pausing aborts the active attempt and requeues the file. An old attempt cannot commit a late result. The worker checks the recorded digest before and after scanning. Changed bytes produce an error. State updates replace the metadata file atomically.
+- **Recovery.** A restart resumes queued and interrupted work. Pause lasts until resume or restart. Completed verdicts retain their original engine. Switching engines during pending work records an error for review. New uploads use the selected engine. Older v0.1 records receive their first digest at migration, which cannot establish what happened earlier.
+- **Access.** A scan result describes the bytes at scan time. Download authorization is separate. Known IDs return 423 on GET and HEAD. Unknown IDs return 404. The browser only displays the decision. The server enforces it.
+- **Limits.** This single-process lab listens on loopback and trusts the local OS user, filesystem and scanner. Anyone with local access may be able to read storage or control the app. There is no authentication, encryption at rest, total disk quota, automatic deletion or immutable audit log. Each upload persists under `~/.file-quarantine-gateway/storage` with up to 50 recent history entries. Keep the project separate from production sites and real customer or patient information.
+
+## Verification
+
+Run `npm test` (or `node --test "test/*.test.mjs"` in PowerShell). Tests use temporary storage and local HTTP listeners. They exercise upload bounds, cancellation, concurrency, recovery, same-size file replacement, malformed scanner replies and late results from an interrupted scan. A separate test holds a scan open during 20 concurrent GET and HEAD requests.
+
+[CI](.github/workflows/check.yml) runs the suite on Windows, macOS and Linux. It also checks the Windows launcher, the browser drill in Chrome, and a real ClamAV daemon using a temporary signature for random harmless bytes. The custom signature checks the integration. It cannot measure real-world antivirus accuracy.
+
+## Next build
+
+| Session | Contribution | Evidence |
 | --- | --- | --- |
-| First session | Run the gateway and write the release decision. | A direct link returns 423; the policy test passes for your implementation. |
-| Week 1 | Integrate a scanner worker. Persist clean, infected and error outcomes against the exact file checked. | Compare a harmless file and a standard antivirus test file. Record the verdict and why the result belongs to that file. |
-| Week 2 | Add reviewer authentication and enforce your release policy at download time. | An authorized reviewer downloads the clean file; another user with the same link gets a denial. |
-| Week 3 | Stop the scanner during an upload, restart it, and repeatedly request the file throughout. Record status transitions and download results. | Publish your measured number of premature downloads, one failure you found and fixed, and a 45-second demo. |
+| 15 minutes | Run the drill and add your own fingerprint. | Keep the JSON and compare the renamed and edited samples. |
+| 30–45 minutes | Write `src/release-policy.mjs` and export `mayRelease({ scanStatus, reviewerAuthorized })`. | Run `npm run test:policy`. It intentionally needs your implementation. |
+| 1 hour | Run ClamAV, stop it and recover. | Record the same file ID and SHA-256 across two attempts. |
+| Next milestone | Add trusted reviewer identity, bind approval to the current bytes and enforce the policy in the download route. | Show that one authorized reviewer can retrieve the approved bytes while another is denied the same URL. |
 
-The initial storage design follows OWASP's guidance to keep uploaded files outside the webroot. [OWASP File Upload Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html)
+The policy exercise accepts only a **clean** scan paired with the Boolean **true** for reviewer authorization. Deny other combinations, including a hash miss, an unavailable scanner or a string that looks like a Boolean. The exercise is separate from live downloads. Keep the route locked until the server can authenticate the reviewer and validate the actual bytes it is about to send.

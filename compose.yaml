@@ -1,0 +1,10 @@
+services:
+  clamav:
+    image: clamav/clamav:1.4
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - signatures:/var/lib/clamav
+
+volumes:
+  signatures:

@@ -3,43 +3,151 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>File quarantine gateway</title>
+  <meta name="theme-color" content="#081015">
+  <title>File Quarantine Gateway</title>
   <link rel="stylesheet" href="/styles.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <main>
-    <header>
-      <h1>File quarantine gateway</h1>
-      <p>Upload a sample file, then check whether its direct download is available.</p>
-    </header>
+  <svg class="icons" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5z"/><path d="m8.5 11.5 2.4 2.4 4.8-5"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="m7 4 12 8-12 8z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+    <symbol id="upload-icon" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
+    <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M20 4v6h-6M4 20v-6h6m-5.7-5a8 8 0 0 1 15.4 1m0 5a8 8 0 0 1-15.4-1"/></symbol>
+    <symbol id="file-icon" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H5V3zm8 0v5h5M9 13h6m-6 4h5"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg class="icon brand-mark" aria-hidden="true"><use href="#shield"/></svg>
+        <h1>File Quarantine Gateway</h1>
+      </div>
+      <div class="controls">
+        <span class="worker-info">
+          <span id="worker-state" role="status">Connecting</span>
+          <span id="engine"></span>
+        </span>
+        <button id="toggle-worker" disabled>
+          <svg class="icon" aria-hidden="true"><use id="toggle-icon" href="#pause"/></svg>
+          <span id="toggle-label">Pause scanner</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p id="connection-error" class="error" role="alert"></p>
+    <section id="drill-panel" class="panel" aria-labelledby="drill-title">
+      <div class="intro">
+        <p class="eyebrow">Local security lab</p>
+        <h2 id="drill-title">Can a file slip through?</h2>
+        <p class="description">Pause the scanner, upload two harmless samples and test both download links before and after recovery.</p>
+        <div class="drill-action">
+          <button id="drill" class="primary" disabled aria-describedby="drill-info">
+            <svg class="icon" aria-hidden="true"><use href="#play"/></svg>
+            <span id="drill-label">Run drill</span>
+          </button>
+          <p id="drill-info">Two files, 20 download requests</p>
+        </div>
+      </div>
+      <div class="telemetry">
+        <svg class="diagram" viewBox="0 0 320 174" aria-hidden="true" fill="none" stroke="currentColor">
+          <defs>
+            <linearGradient id="surface" x2="0.3" y2="1"><stop stop-color="#0f343b"/><stop offset="1" stop-color="#105455"/></linearGradient>
+            <path id="layer" d="m160 52 74 35-74 35-74-35z"/>
+          </defs>
+          <g opacity=".25" stroke-dasharray="2 5">
+            <path d="M12 47h73l76 38 74-38h73M12 127h73l76-38 74 38h73M86 87v44m148-44v44m-74-44v78"/>
+          </g>
+          <use href="#layer" transform="translate(0 38)" opacity=".2"/>
+          <use href="#layer" transform="translate(0 26)" opacity=".4"/>
+          <use href="#layer" transform="translate(0 13)" opacity=".7"/>
+          <use href="#layer" fill="url(#surface)" stroke-width="1.5"/>
+          <path d="M6 87h80m148 0h80" opacity=".5"/>
+          <path class="signal" d="M6 87h80m148 0h80" stroke-dasharray="3 14" stroke-width="3"/>
+          <path d="m160 13 33 12v25q0 32-33 49-33-17-33-49V25z" fill="#0a252d" stroke-width="2"/>
+          <rect x="147" y="48" width="26" height="20" rx="4" fill="currentColor" stroke="none"/>
+          <path d="M152 49V42a8 8 0 0 1 16 0v7" stroke-width="3"/>
+          <path d="M160 56v5" stroke="#0a252d" stroke-linecap="round" stroke-width="3"/>
+        </svg>
+        <dl class="checks">
+          <div><dt>Scanner paused</dt><dd id="during">—</dd></div>
+          <div><dt>After recovery</dt><dd id="after">—</dd></div>
+        </dl>
+      </div>
+      <div id="result" hidden>
+        <p id="drill-status" role="status" aria-live="polite"></p>
+        <button id="evidence" hidden>Download evidence</button>
+      </div>
+    </section>
+
     <div class="workspace">
-      <section class="panel intake" aria-labelledby="intake-title">
+      <section class="panel" aria-labelledby="intake-title">
         <h2 id="intake-title">File intake</h2>
         <form id="upload-form">
-          <label for="file">Choose a sample file</label>
-          <input id="file" type="file" required aria-describedby="limit">
-          <p id="limit" class="hint">Maximum size 5 MiB</p>
-          <button id="upload" type="submit">Upload to quarantine</button>
-          <p id="upload-status" class="feedback" role="status" aria-live="polite"></p>
+          <label for="file" class="picker">
+            <svg class="icon" aria-hidden="true"><use href="#upload-icon"/></svg>
+            <span id="file-label">Choose a sample file</span>
+            <input id="file" type="file" required aria-describedby="limit">
+          </label>
+          <button id="upload" type="submit" disabled>Upload to quarantine</button>
         </form>
-      </section>
-      <section class="panel review" aria-labelledby="review-title">
-        <div class="section-heading">
-          <h2 id="review-title">Review files</h2>
-          <button id="refresh" class="secondary compact" type="button">Refresh</button>
+        <p class="hint" id="limit">Use harmless test files only, up to 5 MiB.</p>
+        <p id="upload-status" class="feedback" role="status"></p>
+        <div class="section-heading divider">
+          <h2>Quarantine <span id="list-status"></span></h2>
+          <button id="refresh" class="compact" aria-label="Refresh file list" title="Refresh file list">
+            <svg class="icon" aria-hidden="true"><use href="#refresh-icon"/></svg>
+          </button>
         </div>
-        <p id="list-status" class="hint" role="status" aria-live="polite">Loading files…</p>
-        <ul id="file-list" aria-label="Uploaded files"></ul>
-        <section id="download-check" aria-labelledby="check-title" hidden>
-          <h3 id="check-title">Direct download check</h3>
-          <p id="selected-name"></p>
+        <p id="empty" class="hint">Loading files…</p>
+        <ul id="file-list" aria-label="Files in quarantine"></ul>
+      </section>
+
+      <section class="panel inspector" aria-labelledby="review-title">
+        <div class="section-heading">
+          <h2 id="review-title">File inspector</h2>
+          <span class="locked"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Release disabled</span>
+        </div>
+        <div id="welcome">
+          <p>Run the drill or upload a file to inspect its scan history and test its direct link.</p>
+          <h3>What to look for</h3>
+          <dl id="hash-key">
+            <dt class="badge" data-status="blocked">Blocked</dt>
+            <dd>The file matches the fingerprint of our harmless test sample.</dd>
+            <dt class="badge" data-status="no_match">No match</dt>
+            <dd>Its fingerprint differs. Other threats could still be present.</dd>
+          </dl>
+          <p id="av-key" hidden>ClamAV reports its verdict for each file. If a scan fails, check the scanner and retry the file.</p>
+          <p class="hint">A locked link returns HTTP 423. Every file stays in quarantine until reviewer access is implemented.</p>
+        </div>
+        <div id="download-check" hidden>
+          <div class="file-heading">
+            <svg class="icon" aria-hidden="true"><use href="#file-icon"/></svg>
+            <h3 id="selected-name" dir="auto"></h3>
+            <span class="badge" id="verdict"></span>
+          </div>
+          <p id="detail"></p>
+          <button id="retry" hidden>Retry scan</button>
+          <dl class="facts">
+            <div><dt>Engine</dt><dd id="scan-engine"></dd></div>
+            <div><dt>Attempts</dt><dd id="attempts"></dd></div>
+            <div><dt>SHA-256</dt><dd class="fingerprint"><span id="hash"></span><button id="copy-hash" class="compact">Copy hash</button></dd></div>
+          </dl>
+          <div class="section-heading divider">
+            <h3>Direct download check</h3>
+            <button id="check">Test download</button>
+          </div>
           <code id="request-path"></code>
-          <button id="check" type="button">Test download</button>
-          <output id="response" aria-live="polite"></output>
-        </section>
+          <output id="response" class="feedback" aria-live="polite"></output>
+          <h3 class="divider">File history <span class="hint">UTC</span></h3>
+          <ol id="history"></ol>
+        </div>
       </section>
     </div>
+    <footer>Local prototype. Files stay on this computer. Use synthetic samples only.</footer>
   </main>
 </body>
 </html>
