@@ -6,13 +6,21 @@ A claims portal receives a document. The scanner goes offline, but a reviewer al
 
 This local security project accepts real uploads, checks file fingerprints, records scan attempts and tests the download endpoint during an interruption. It also supports a local ClamAV daemon. **Version 0.2 keeps every file locked**, including files with a clean scanner result. Reviewer sign-in and controlled release are the next milestone.
 
+[Read the measured incident report](soc/incident-001.md) · [Inspect the Wazuh rules](soc/gateway_rules.xml) · [Build the home SOC](soc/README.md)
+
+![Two quarantined samples, 20 denied requests and the blocked fingerprint in the file inspector](docs/gateway-preview.png)
+
 ## Start on Windows
 
 1. With [Node.js 24 or later](https://nodejs.org/en/download) installed, use **Code → Download ZIP** and **Extract All**. Keep an existing working copy separate so you preserve your edits.
 2. Open the extracted project folder and double-click **Start-Gateway.cmd**. Leave the console open. If the browser does not open automatically, visit [127.0.0.1:3100](http://127.0.0.1:3100).
-3. Click **Run drill**, then **Download evidence**. Use only harmless, fictional samples. Press **Ctrl+C** in the console to stop.
+3. Click **Run drill**, then **Download evidence** and **Save timeline**. Use only harmless, fictional samples. Press **Ctrl+C** in the console to stop.
 
 The default drill needs no Docker, API keys or npm packages. On macOS, Linux or Windows, you can also open a terminal in the project folder and run `node src/start.mjs`.
+
+## Investigate with Wazuh
+
+With Docker Desktop running Linux containers, double-click **Replay-Wazuh.cmd** after the drill. The manager tests your actual local gateway events against [five Wazuh rules](soc/gateway_rules.xml). Find the alert for five locked requests against a single file in 60 seconds, compare the file ID with your Markdown timeline and explain why this burst happened. [The home SOC guide](soc/README.md) covers replay, a negative control, a rule you can tune, response decisions and optional continuous monitoring in a lab VM.
 
 ## What the drill measures
 
@@ -48,7 +56,7 @@ Use [ClamAV setup and outage test](docs/clamav.md) for a real antivirus engine. 
 
 Run `npm test` (or `node --test "test/*.test.mjs"` in PowerShell). Tests use temporary storage and local HTTP listeners. They exercise upload bounds, cancellation, concurrency, recovery, same-size file replacement, malformed scanner replies and late results from an interrupted scan. A separate test holds a scan open during 20 concurrent GET and HEAD requests.
 
-[CI](.github/workflows/check.yml) runs the suite on Windows, macOS and Linux. It also checks the Windows launcher, the browser drill in Chrome, and a real ClamAV daemon using a temporary signature for random harmless bytes. The custom signature checks the integration. It cannot measure real-world antivirus accuracy.
+[CI](.github/workflows/check.yml) runs the suite on Windows, macOS and Linux. It also checks the Windows launcher, the browser drill in Chrome, and a real ClamAV daemon using a temporary signature for random harmless bytes. Two isolated Wazuh tests cover the browser events and synthetic controls. The custom signature checks the integration. It cannot measure real-world antivirus accuracy.
 
 ## Next build
 
