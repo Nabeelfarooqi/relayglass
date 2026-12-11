@@ -55,6 +55,8 @@ with TemporaryDirectory() as output:
         })
         wait = WebDriverWait(browser, 15)
         browser.get(base_url)
+        assert browser.title == "Relayglass | Quarantine Console"
+        assert browser.find_element(By.LINK_TEXT, "Relayglass").accessible_name == "Relayglass overview"
         assert soc_state()["report"] is None
         wait.until(lambda _: "awaiting replay" in field("wazuh-state").text.lower())
         wait.until(lambda _: field("drill").is_enabled())
@@ -134,9 +136,11 @@ with TemporaryDirectory() as output:
         click(field("close-guide"))
         at_top()
         assert browser.execute_async_script("""
-            const done = arguments[0], hero = new Image();
+            const done = arguments[0], hero = new Image(), icon = new Image();
             hero.src = '/workshop.webp';
-            hero.decode().then(() => done(hero.naturalWidth > 0), () => done(false));
+            icon.src = document.querySelector('link[rel="icon"]').href;
+            Promise.all([hero.decode(), icon.decode()]).then(
+                () => done(hero.naturalWidth > 0 && icon.naturalWidth >= 32), () => done(false));
         """)
         assert browser.save_screenshot("gateway-preview.png")
         browser.execute_cdp_cmd("Emulation.setDeviceMetricsOverride", {

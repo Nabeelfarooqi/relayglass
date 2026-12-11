@@ -12,6 +12,7 @@ const assets = new Map([
   ['/briefing.js', ['briefing.js', 'text/javascript; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
+  ['/relayglass.png', ['relayglass.png', 'image/png']],
   ['/workshop.webp', ['workshop.webp', 'image/webp']],
 ]);
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';

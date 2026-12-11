@@ -1,10 +1,12 @@
-# J.A.R.V.I.S. Quarantine Console
+# Relayglass
+
+A file quarantine and detection console for a home security operations lab.
 
 [![Checks](https://github.com/Nabeelfarooqi/relayglass/actions/workflows/check.yml/badge.svg)](https://github.com/Nabeelfarooqi/relayglass/actions/workflows/check.yml)
 
 A claims portal receives a document. The scanner goes offline, but a reviewer already has the link. Can the reviewer still retrieve the document?
 
-This Windows-friendly home SOC lab uses a J.A.R.V.I.S.-inspired interface to investigate real requests against a local file gateway. The browser gathers evidence, a Node.js worker scans the uploaded bytes, and a Wazuh manager in Docker evaluates the recorded events. Every upload stays in quarantine in this version. Reviewer sign-in and controlled release are the next milestone.
+Relayglass lets you follow an attachment from upload through scanning, download attempts, and Wazuh alerts. The browser gathers evidence, a Node.js worker scans the uploaded bytes, and a Wazuh manager in Docker evaluates the recorded events. Every upload stays in quarantine in this version. Reviewer sign-in and controlled release are the next milestone.
 
 [Read the measured incident report](soc/incident-001.md) · [Inspect the Wazuh rules](soc/gateway_rules.xml) · [Build the home SOC](soc/README.md)
 
@@ -14,10 +16,17 @@ This Windows-friendly home SOC lab uses a J.A.R.V.I.S.-inspired interface to inv
 
 ## Start on Windows
 
-Open Windows PowerShell with Git and Node.js 24 or later installed. Run these commands to download or update the private repo in your user folder. If Git asks, sign in with the GitHub account that owns the repo.
+If you already have the repo, open PowerShell in that folder and run these two lines.
 
 ```powershell
-$lab = Join-Path $env:USERPROFILE 'jarvis-soc'
+git pull --ff-only
+if ($LASTEXITCODE -eq 0) { .\Start-Gateway.cmd }
+```
+
+For a first installation, open Windows PowerShell with Git and Node.js 24 or later installed. These commands put the repo in a folder called `relayglass` under your user folder. If Git asks, sign in with the GitHub account that owns the repo.
+
+```powershell
+$lab = Join-Path $env:USERPROFILE 'relayglass'
 if (Test-Path -LiteralPath "$lab\.git") {
     git -C $lab pull --ff-only
 } else {
@@ -30,11 +39,10 @@ Leave the window open. At [the local console](http://127.0.0.1:3100), choose **R
 
 After the drill, open **Wazuh** in the console and select **Run Wazuh replay**. Docker Desktop must be running in Linux container mode. The first run downloads the official manager image. When replay finishes, select a file under **Wazuh findings** and inspect its rule decisions. The timestamp and file IDs identify which drill produced the report.
 
-You can also start the same replay from a second PowerShell window. Leave the gateway window open.
+You can also start the same replay by opening a second PowerShell window in the repo folder. Leave the gateway window open.
 
 ```powershell
-$lab = Join-Path $env:USERPROFILE 'jarvis-soc'
-node "$lab\soc\replay.mjs"
+node .\soc\replay.mjs
 ```
 
 Press **Ctrl+C** in the gateway window to stop the server.

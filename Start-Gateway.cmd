@@ -11,7 +11,7 @@ if not defined GATEWAY_NODE goto :missingNode
 "%GATEWAY_NODE%" -e "process.exit(Number(process.versions.node.split('.')[0]) >= 24 ? 0 : 1)"
 if errorlevel 1 goto :missingNode
 
-echo File Quarantine Gateway
+echo Relayglass Quarantine Console
 echo Keep this window open. Press Ctrl+C here to stop the gateway.
 "%GATEWAY_NODE%" src\start.mjs %GATEWAY_OPEN%
 if errorlevel 1 goto :failed
