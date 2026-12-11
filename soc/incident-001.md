@@ -33,4 +33,4 @@ Keep both files in quarantine, retain the request results and compare the file I
 
 Every download in this version is locked by design. A successful positive control requires a future authenticated release path. Wazuh ran the rule engine in a disposable container with compressed replay timing. This run did not verify continuous ingestion, a live SIEM dashboard, or the exact 60-second boundary. No customer data or malware was used.
 
-[Reproduce this exercise](README.md) · [View the browser output](../docs/gateway-preview.png)
+[Reproduce this exercise](README.md) · [View the browser output](https://github.com/Nabeelfarooqi/relayglass/blob/ba40362ff814db64ae856ee13f5912ee6c3d962b/docs/gateway-preview.png)

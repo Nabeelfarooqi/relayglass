@@ -10,6 +10,8 @@ This Windows-friendly home SOC lab uses a J.A.R.V.I.S.-inspired interface to inv
 
 ![Two quarantined samples, 20 denied requests and the blocked fingerprint in the file inspector](docs/gateway-preview.png)
 
+[View the console on a phone](docs/gateway-mobile.png)
+
 ## Start on Windows
 
 Open Windows PowerShell with Git and Node.js 24 or later installed. Run these commands to download or update the private repo in your user folder. If Git asks, sign in with the GitHub account that owns the repo.
