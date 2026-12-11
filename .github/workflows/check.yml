@@ -16,6 +16,14 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      - name: Repeat worker transitions under concurrent Windows reads
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          foreach ($attempt in 1..5) {
+            node --test test/worker.test.mjs test/recovery.test.mjs
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
       - name: Start and stop the Windows launcher from a path with spaces
         if: runner.os == 'Windows'
         shell: powershell

@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { retryFileAccess } from './storage.mjs';
 import { blockedHashes } from './blocked-hashes.mjs';
 import { scanClamd } from './clamd.mjs';
 
@@ -34,7 +35,7 @@ export function createWorker({ storageDir, engine, scan, metadata, list, audit }
   let active = null;
   let tail = Promise.resolve();
   const state = () => ({ engine, paused, activeId: active?.file.id ?? null });
-  const bytesOf = file => readFile(join(storageDir, file.id, 'payload'));
+  const bytesOf = file => retryFileAccess(() => readFile(join(storageDir, file.id, 'payload')));
 
   // Serialize state changes, never a network wait. Pause can interrupt a
   // running scan. A late answer must still own the exact same attempt.
@@ -50,17 +51,18 @@ export function createWorker({ storageDir, engine, scan, metadata, list, audit }
     const temp = join(directory, '.meta-' + randomUUID());
     try {
       await writeFile(temp, JSON.stringify(next), { flag: 'wx', mode: 0o600 });
-      await rename(temp, join(directory, 'metadata.json'));
-      await audit('scan', next);
-    } finally {
-      await rm(temp, { force: true });
+      await retryFileAccess(() => rename(temp, join(directory, 'metadata.json')));
+    } catch (error) {
+      await rm(temp, { force: true, maxRetries: 3 }).catch(() => {});
+      throw error;
     }
+    await audit('scan', next);
     return next;
   }
 
   function halt(error) {
     paused = true;
-    console.error('Worker stopped. Check private storage and restart.', error.code ?? 'Storage error');
+    console.error('Worker stopped. Check private storage and restart.', error.syscall ?? 'storage', error.code ?? 'Storage error');
   }
 
   async function run(job) {

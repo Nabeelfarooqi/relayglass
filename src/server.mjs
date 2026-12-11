@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdir, mkdtemp, open, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { retryFileAccess } from './storage.mjs';
 import { createWorker, transition } from './worker.mjs';
 
 const limit = 5 * 1024 * 1024;
@@ -60,7 +61,7 @@ async function quarantine(req, storageDir, engine) {
     const file = engine ? transition(initial, engine, 'queued', 'Upload quarantined. Waiting for scan.') : initial;
     await writeFile(join(staging, 'metadata.json'), JSON.stringify(file), { flag: 'wx', mode: 0o600 });
     // Publish metadata and bytes together. The browser only sees published IDs.
-    await rename(staging, join(storageDir, file.id));
+    await retryFileAccess(() => rename(staging, join(storageDir, file.id)));
     published = true;
     return file;
   } finally {
@@ -76,7 +77,8 @@ function json(res, status, data) {
 export async function createGateway({ storageDir, engine, scan, audit = () => {} }) {
   await mkdir(storageDir, { recursive: true, mode: 0o700 });
   async function metadata(id) {
-    const file = JSON.parse(await readFile(join(storageDir, id, 'metadata.json'), 'utf8'));
+    const path = join(storageDir, id, 'metadata.json');
+    const file = JSON.parse(await retryFileAccess(() => readFile(path, 'utf8')));
     if (file.id !== id) throw new Error('Stored file ID does not match its directory.');
     return file;
   }
