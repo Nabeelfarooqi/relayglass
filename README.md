@@ -47,6 +47,8 @@ node .\soc\replay.mjs
 
 Press **Ctrl+C** in the gateway window to stop the server.
 
+If you previously ran Claims Access Monitor or Network Defense Lab on this Windows PC, run `node .\scripts\clean-old-labs.mjs` from the repo folder with Docker Desktop running. It cleans up Docker resources identified by those labs' project labels or image tags. It preserves named volumes (including the old claims database), Relayglass evidence, and shared build cache.
+
 ## How the investigation works
 
 | What you do | What the system does | What to look for |
