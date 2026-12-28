@@ -103,7 +103,7 @@
         </section>
 
         <section class="panel inspector" aria-labelledby="review-title">
-          <div class="panel-head"><div class="title-with-icon"><svg class="icon" aria-hidden="true"><use href="#shield"/></svg><h3 id="review-title">File inspector</h3></div><span class="locked"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg>Release locked</span></div>
+          <div class="panel-head"><div class="title-with-icon"><svg class="icon" aria-hidden="true"><use href="#shield"/></svg><h3 id="review-title">File inspector</h3></div><span class="locked"><svg class="icon" aria-hidden="true"><use href="#lock"/></svg><span id="release-state">Release locked</span></span></div>
           <div class="panel-content">
             <div id="welcome">
               <p>Run the drill or select a file to inspect its fingerprint and test its direct link.</p>
@@ -124,6 +124,14 @@
               </dl>
               <div class="section-heading divider"><h4>Direct download</h4><button id="check" class="small">Test download</button></div>
               <code id="request-path"></code><output id="response" class="feedback" aria-live="polite"></output>
+              <div class="divider"><h4>Release</h4>
+                <p id="release-locked" class="hint">Only a file that ClamAV marked clean can be released. The training blocklist can't clear a file.</p>
+                <form id="release-form" class="release" hidden>
+                  <label for="reviewer-code">Reviewer code</label>
+                  <input id="reviewer-code" type="password" autocomplete="off" required>
+                  <button class="small">Release file</button>
+                </form>
+                <p id="release-status" class="feedback" role="status"></p></div>
               <h4 class="divider">File history <span class="section-note">UTC</span></h4><ol id="history"></ol>
             </div>
           </div>

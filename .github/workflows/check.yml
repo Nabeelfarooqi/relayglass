@@ -11,8 +11,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - run: npm test
@@ -47,15 +47,12 @@ jobs:
             gateway-mobile.png
           retention-days: 7
           if-no-files-found: error
-      - name: Run the release-policy exercise when implemented
-        if: ${{ hashFiles('src/release-policy.mjs') != '' }}
-        run: npm run test:policy
   antivirus:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: Test real clamd against a harmless generated signature
@@ -64,8 +61,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
       - name: Replay harmless gateway events through Wazuh

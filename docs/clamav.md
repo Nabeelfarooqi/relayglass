@@ -19,7 +19,7 @@ node src/start.mjs
 
 On macOS or Linux, use the same Docker command, then run `GATEWAY_SCANNER=clamav node src/start.mjs`.
 
-Open [the local gateway](http://127.0.0.1:3100) and confirm the engine is ClamAV. Upload a fresh copy of `examples/sample-artwork.txt`. Look for a completed scan, then test its download. A clean scan means the daemon reported no detection with its current settings and signatures. The file should still be locked.
+Open [the local gateway](http://127.0.0.1:3100) and confirm the engine is ClamAV. Upload a fresh copy of `examples/sample-artwork.txt`. Look for a completed scan, then test its download. A clean scan means the daemon reported no detection with its current settings and signatures. The direct download should still return HTTP 423. To release the file, enter the reviewer code under **Release** in the file inspector.
 
 ## Make the scanner fail
 

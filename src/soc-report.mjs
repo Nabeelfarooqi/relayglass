@@ -30,7 +30,7 @@ function checkedReport(report) {
     ids.add(file.id);
     count += file.rows.length;
     const rows = file.rows.map(row => {
-      if (!utcTime(row?.utc) || !['upload', 'scan', 'download_denied'].includes(row.event) ||
+      if (!utcTime(row?.utc) || !['upload', 'scan', 'download_denied', 'reviewer_rejected', 'released'].includes(row.event) ||
           !Number.isSafeInteger(row.rule) || row.rule < 1 || row.rule > 999999 ||
           !Number.isSafeInteger(row.level) || row.level < 0 || row.level > 16) {
         throw new Error('Invalid Wazuh event decision.');

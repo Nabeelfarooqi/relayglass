@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { retryFileAccess } from './storage.mjs';
 import { createWorker, transition } from './worker.mjs';
 import { readReport } from './soc-report.mjs';
+import { mayRelease } from './release-policy.mjs';
 
 const limit = 5 * 1024 * 1024;
 const assets = new Map([
@@ -78,7 +79,7 @@ function json(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-export async function createGateway({ storageDir, engine, scan, audit = () => {}, reportPath, replayJob }) {
+export async function createGateway({ storageDir, engine, scan, audit = () => {}, reportPath, replayJob, reviewer }) {
   await mkdir(storageDir, { recursive: true, mode: 0o700 });
   async function metadata(id) {
     const path = join(storageDir, id, 'metadata.json');
@@ -92,6 +93,24 @@ export async function createGateway({ storageDir, engine, scan, audit = () => {}
     const ids = entries.filter(e => e.isDirectory() && publishedId.test(e.name));
     const files = await Promise.all(ids.map(e => metadata(e.name)));
     return files.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
+  }
+
+  // The verdict belongs to exact bytes, so check them again at the moment they leave.
+  async function release(req, res, file) {
+    const bytes = await retryFileAccess(() => readFile(join(storageDir, file.id, 'payload')));
+    if (createHash('sha256').update(bytes).digest('hex') !== file.sha256) {
+      await audit('download_denied', file, 423);
+      throw new RequestError(423, 'The stored file changed after it was scanned. Download locked.');
+    }
+    await audit('released', file, 200);
+    res.writeHead(200, {
+      // Always a download, never a page the browser could run.
+      'Content-Type': 'application/octet-stream',
+      'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(file.name)
+        .replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase()),
+      'Content-Length': bytes.length,
+    });
+    res.end(req.method === 'HEAD' ? undefined : bytes);
   }
 
   const worker = engine === undefined ? null : createWorker({ storageDir, engine, scan, metadata, list, audit });
@@ -151,9 +170,17 @@ export async function createGateway({ storageDir, engine, scan, audit = () => {}
       const match = downloadPath.exec(path);
       if (match && (req.method === 'GET' || req.method === 'HEAD')) {
         const file = await metadata(match[1]);
-        await audit('download_denied', file, 423);
-        // A future release gate belongs here, before opening the private payload.
-        throw new RequestError(423, 'File is quarantined. Download locked.');
+        const review = reviewer?.check(req.headers.authorization) ?? 'missing';
+        if (review === 'wrong' || review === 'locked') {
+          await audit('reviewer_rejected', file, 401);
+          throw new RequestError(401, review === 'locked'
+            ? 'Too many wrong codes. Try again in 15 minutes.' : 'That reviewer code is not valid.');
+        }
+        if (!mayRelease({ scanStatus: file.scan?.status, reviewerAuthorized: review === 'authorized' })) {
+          await audit('download_denied', file, 423);
+          throw new RequestError(423, 'File is quarantined. Download locked.');
+        }
+        return await release(req, res, file);
       }
       if (req.method === 'GET' && assets.has(path)) {
         const [file, type] = assets.get(path);

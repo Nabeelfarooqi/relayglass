@@ -20,6 +20,8 @@ The replay uses the latest two-upload pause cycle in the local gateway log. It c
 | 110502 | 5 | Scanner error | Did service availability or file integrity change? |
 | 110503 | 3 | Gateway refused a known file with HTTP 423 | Which file was requested? |
 | 110504 | 9 | Five denials of the same ID in 60 seconds | Did the test operator cause the burst, or is another source involved? |
+| 110505 | 5 | A reviewer released a clean file | Was this release expected? |
+| 110506 | 8 | Someone used a wrong reviewer code | Was it a typo, or is someone guessing? |
 
 [The XML](gateway_rules.xml) uses a dynamic field named `qg_file_id`. The correlation must stay tied to that ID. In [the fixtures](fixtures.jsonl), the first four denials of one file should stay at level 3, and the fifth should escalate. The verification script adds a negative control with five different IDs. Run `node soc/replay.mjs --verify` to test the rule IDs and levels. The test uses only generated records.
 
@@ -31,7 +33,7 @@ Use this phase when you want a running dashboard. It is separate from the local 
 
 1. Use the [official Wazuh VM](https://documentation.wazuh.com/current/deployment-options/virtual-machine/virtual-machine.html) or [single-host quickstart](https://documentation.wazuh.com/current/quickstart.html). For a small all-in-one installation the quickstart recommends 4 vCPUs, 8 GiB RAM and 50 GB storage. Restrict access to your lab and change any default credentials.
 2. Use the dashboard to deploy a [Windows agent](https://documentation.wazuh.com/current/installation-guide/wazuh-agent/wazuh-agent-package-windows.html) to the test machine and confirm it is connected. Launch the gateway there once so it creates its log.
-3. On the Wazuh manager, copy the XML into a new file under `/var/ossec/etc/rules/`. Confirm IDs 110500–110504 are free first. Keep existing rules intact. Validate and restart the lab manager as described in [custom rules](https://documentation.wazuh.com/current/user-manual/ruleset/rules/custom.html).
+3. On the Wazuh manager, copy the XML into a new file under `/var/ossec/etc/rules/`. Confirm IDs 110500–110506 are free first. Keep existing rules intact. Validate and restart the lab manager as described in [custom rules](https://documentation.wazuh.com/current/user-manual/ruleset/rules/custom.html).
 
 ```bash
 sudo /var/ossec/bin/wazuh-analysisd -t && sudo systemctl restart wazuh-manager
@@ -51,7 +53,7 @@ sudo /var/ossec/bin/wazuh-analysisd -t && sudo systemctl restart wazuh-manager
 
 ## Decide what to do
 
-The built-in drill deliberately produces a burst. The detector can be correct even when the activity is authorized. Check which operator initiated the exercise and compare the timestamps with the run. For an unexplained burst, keep access locked, preserve the records and request application identity and endpoint evidence. The current build has no authenticated user, so the log alone cannot identify a person. For a scan error, inspect worker health and integrity before retrying. Treat any unexpected successful download as a separate incident.
+The built-in drill deliberately produces a burst. The detector can be correct even when the activity is authorized. Check which operator initiated the exercise and compare the timestamps with the run. For an unexplained burst, keep access locked, preserve the records and request application identity and endpoint evidence. Everyone who releases files shares one reviewer code, so the log alone cannot identify a person. For a scan error, inspect worker health and integrity before retrying. Every successful download writes a `released` event (rule 110505). Treat one you did not expect as a separate incident.
 
 The local log is JSON Lines. It omits filenames, contents, hashes and local paths. It still contains event and file IDs. It is editable, can grow without automatic rotation, and is not a tamper-proof audit trail. A failed write produces a console warning. Check for missing events before making claims about coverage.
 

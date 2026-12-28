@@ -1,18 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-// Write this module yourself, then run npm run test:policy.
-let mayRelease;
-try {
-  ({ mayRelease } = await import('../src/release-policy.mjs'));
-} catch (error) {
-  if (error.code !== 'ERR_MODULE_NOT_FOUND' ||
-      error.url !== new URL('../src/release-policy.mjs', import.meta.url).href) throw error;
-}
+import { mayRelease } from '../src/release-policy.mjs';
 
 test('the release policy grants only a clean file to an authorized reviewer', async t => {
-  assert.equal(typeof mayRelease, 'function',
-    'Create src/release-policy.mjs and export a function named mayRelease. See README for the decision table.');
   const cases = [
     ['clean', true, true],
     ['clean', false, false],

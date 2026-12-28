@@ -90,16 +90,22 @@ async function main() {
       qg_event_id: crypto.randomUUID(),
     });
   }
+  if (verify) {
+    // Added last, so the numbered checks above keep their positions.
+    for (const [qg_event, qg_http] of [['released', 200], ['reviewer_rejected', 401]]) {
+      events.push({ ...events[0], qg_event, qg_http, qg_result: 'clean', qg_event_id: crypto.randomUUID() });
+    }
+  }
   const decisions = await runManager(events);
   const rows = decisions.map((result, index) => ({
     utc: events[index].qg_time, file: events[index].qg_file_id, event: events[index].qg_event, ...result,
   }));
   console.table(rows);
   if (verify) {
-    const expected = [110500, 110501, 110502, 110503, 110503, 110503, 110503, 110504, ...Array(5).fill(110503)];
+    const expected = [110500, 110501, 110502, 110503, 110503, 110503, 110503, 110504, ...Array(5).fill(110503), 110505, 110506];
     assert.deepEqual(decisions.map(d => d.rule), expected);
-    assert.deepEqual(decisions.map(d => d.level), [3, 7, 5, 3, 3, 3, 3, 9, 3, 3, 3, 3, 3]);
-    console.log('Wazuh passed the same-file threshold and five-file negative control.');
+    assert.deepEqual(decisions.map(d => d.level), [3, 7, 5, 3, 3, 3, 3, 9, 3, 3, 3, 3, 3, 5, 8]);
+    console.log('Wazuh passed the same-file threshold, five-file negative control and reviewer events.');
   } else {
     await saveReport(join(homedir(), '.file-quarantine-gateway', reportName), rows);
     console.log('Saved the completed replay to the gateway console.');

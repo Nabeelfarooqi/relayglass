@@ -259,3 +259,7 @@ dialog .panel-content > p { color: var(--muted); font-size: .9rem; }
 .result-link { color: var(--glass); font-size: .78rem; font-weight: 650; padding: .3rem; text-underline-offset: .2em; }
 #wazuh[data-running="true"] .live-dot { background: var(--gold); }
 @media (min-width: 1010px) { .hero-image { background-size: auto 106%; } }
+.release { display: grid; grid-template-columns: 1fr auto; gap: .4rem .5rem; margin-top: .6rem; }
+.release label { grid-column: 1 / -1; color: var(--muted); font-size: .8rem; }
+.release input { min-width: 0; min-height: 2.4rem; padding: .4rem .65rem; border: 1px solid #4b5c66; border-radius: 4px; background: #0e151a; color: var(--white); font: .85rem var(--mono); }
+.release input:focus-visible { outline: 2px solid var(--glass); outline-offset: 2px; }

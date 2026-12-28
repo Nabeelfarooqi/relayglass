@@ -6,6 +6,7 @@ import { createAudit } from './audit.mjs';
 import { reportName } from './soc-report.mjs';
 import { createReplayJob } from './replay-job.mjs';
 import { mkdir } from 'node:fs/promises';
+import { loadReviewer } from './reviewer.mjs';
 
 const home = join(homedir(), '.file-quarantine-gateway');
 const storageDir = join(home, 'storage');
@@ -13,8 +14,9 @@ await mkdir(home, { recursive: true, mode: 0o700 });
 const auditPath = join(home, 'events.jsonl');
 const audit = await createAudit(auditPath);
 const engine = process.env.GATEWAY_SCANNER ?? 'sha256';
+const { reviewer, newCode } = await loadReviewer(join(home, 'reviewer'));
 const server = await createGateway({
-  storageDir, engine, audit, reportPath: join(home, reportName), replayJob: createReplayJob(),
+  storageDir, engine, audit, reportPath: join(home, reportName), replayJob: createReplayJob(), reviewer,
 });
 function shutdown() {
   server.close();
@@ -32,6 +34,7 @@ server.listen(3100, '127.0.0.1', () => {
   console.log('Private storage: ' + storageDir);
   console.log('Wazuh event log: ' + auditPath);
   console.log('Scanner: ' + (engine === 'sha256' ? 'local SHA-256 training blocklist' : 'local ClamAV'));
+  if (newCode) console.log('\nReviewer code, shown once: ' + newCode + '\nKeep it somewhere safe. It releases files that ClamAV marked clean.\n');
   if (process.platform === 'win32' && process.argv.includes('--open')) {
     const browser = spawn(join(process.env.SystemRoot, 'System32', 'rundll32.exe'),
       ['url.dll,FileProtocolHandler', url], { stdio: 'ignore', windowsHide: true, detached: true });

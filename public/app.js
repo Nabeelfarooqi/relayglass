@@ -60,6 +60,7 @@ function controls() {
 function inspect(id) {
   if (id !== selectedId) {
     show('response', '');
+    show('release-status', '');
     show('copy-hash', 'Copy hash');
   }
   selectedId = id;
@@ -81,6 +82,10 @@ function inspect(id) {
   show('hash', file.sha256 || 'Unavailable');
   el('copy-hash').hidden = !file.sha256;
   el('retry').hidden = scan?.status !== 'error';
+  const clean = scan?.status === 'clean';
+  el('release-state').textContent = clean ? 'Ready for review' : 'Release locked';
+  el('release-form').hidden = !clean;
+  el('release-locked').hidden = clean;
   const events = (file.history || []).map(entry => {
     const row = document.createElement('li');
     const time = document.createElement('time');
@@ -260,6 +265,29 @@ el('check').addEventListener('click', async () => {
   }
 });
 
+el('release-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const file = files.find(item => item.id === selectedId);
+  const code = el('reviewer-code').value.trim();
+  el('reviewer-code').value = '';
+  if (!file || !code) return;
+  show('release-status', 'Checking…');
+  try {
+    const response = await fetch(download(file.id), {
+      cache: 'no-store', headers: { Authorization: 'Bearer ' + code }, signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error((await response.json()).error);
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    link.download = file.name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    if (selectedId === file.id) show('release-status', 'Released. The download has started.');
+  } catch (error) {
+    if (selectedId === file.id) show('release-status', error.message, true);
+  }
+});
+
 // Five paired GETs per phase. A timeout, 404 or redirect never counts as a lock.
 async function checkPair(ids, phase) {
   let locked = 0;
@@ -423,6 +451,8 @@ const ruleTitles = new Map([
   [110502, 'Scanner error'],
   [110503, 'Download denied'],
   [110504, 'Repeated download denials'],
+  [110505, 'Released by a reviewer'],
+  [110506, 'Wrong reviewer code'],
 ]);
 
 function renderReportFile(id) {
