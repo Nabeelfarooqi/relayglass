@@ -2,7 +2,7 @@
 
 **Disposition**  Authorized exercise. The observed requests were denied. No sampled response delivered an attachment.
 
-**Evidence**  [Automated run 48831711356](https://github.com/Nabeelfarooqi/relayglass/actions/runs/48831711356) on December 11, 2026, at [revision a032068](https://github.com/Nabeelfarooqi/relayglass/commit/a032068c60434331d20a7ff9d3cc3c253fe42051). The [Chrome and replay job](https://github.com/Nabeelfarooqi/relayglass/actions/runs/48831711356/job/150147578713) exercised the actual browser and gateway, then passed the 26 file-related records to Wazuh 4.14.11. The [independent controls](https://github.com/Nabeelfarooqi/relayglass/actions/runs/48831711356/job/150147578532) used synthetic records.
+**Evidence**  Automated run on December 11, 2026, at [revision d88d209](https://github.com/Nabeelfarooqi/relayglass/commit/d88d209f445be901598bc37dfb0547a8dd1bedce). The Chrome and replay job exercised the actual browser and gateway, then passed the 26 file-related records to Wazuh 4.14.11. The independent controls used synthetic records. The run took place in an earlier copy of this repository, so its page is no longer linked. The steps below repeat it.
 
 ## What happened
 
@@ -33,4 +33,4 @@ Keep both files in quarantine, retain the request results and compare the file I
 
 Every download in this version is locked by design. A successful positive control requires a future authenticated release path. Wazuh ran the rule engine in a disposable container with compressed replay timing. This run did not verify continuous ingestion, a live SIEM dashboard, or the exact 60-second boundary. No customer data or malware was used.
 
-[Reproduce this exercise](README.md) · [View the browser output](https://github.com/Nabeelfarooqi/relayglass/blob/ba40362ff814db64ae856ee13f5912ee6c3d962b/docs/gateway-preview.png)
+[Reproduce this exercise](README.md) · [View the browser output](https://github.com/Nabeelfarooqi/relayglass/blob/4db7b46eca58f6d82300585929977a212238c2cf/docs/gateway-preview.png)
